@@ -1117,7 +1117,7 @@ function vPlan(){
   return zeitraumUI() + D.groups.map(g => `<div class="card"><h3>${g.name}</h3>
   <table><tr><th>Match</th><th>Anlage</th><th>Stand</th><th></th></tr>
   ${D.matches.filter(m => m.group === g.id).map(m => { const s = mstate(m); return `<tr>
-    <td>${vs(m)}</td>
+    <td>${vs(m)}<br>${terminZeile(m)}</td>
     <td><select onchange="setFac('${m.id}',this.value)">${D.facilities.map(f => `<option value="${f.id}" ${f.id===m.fac?'selected':''}>${esc(f.name)}</option>`).join('')}</select></td>
     <td class="${s.done?'win':''}">${esc(s.text)}</td>
     <td><button class="btn" onclick="openM('${m.id}')">Scorekarte</button></td></tr>
@@ -1151,6 +1151,15 @@ function vFinalQual(){
   <p class="muted">Finalfeld: 7 Gruppensieger und der beste Gruppenzweite = 8 Teams, 16 Personen. Die Zweiergruppe hat keinen Zweiten, der sich qualifizieren kann.</p></div>`;
 }
 // Matchpaarung mit Heimteam hervorgehoben (Heimteam wählt den Platz)
+// Termin-Status wie auf dem Server: bestätigt, sobald Datum, Tee-Time und Anlage feststehen
+function terminZeile(m){
+  const datum = m.fixed && m.fixed.date ? m.fixed.date.split('-').reverse().join('.') : '';
+  const zeit = m.fixed && m.fixed.time ? m.fixed.time + ' Uhr' : '';
+  const anlage = m.fac ? (fac(m.fac)?.name || '') : '';
+  const ok = datum && zeit && anlage;
+  const detail = [datum, zeit, anlage].filter(Boolean).join(' · ');
+  return `<span class="muted">Termin: <b class="${ok ? 'win' : ''}">${ok ? 'bestätigt' : 'unbestätigt'}</b>${detail ? ' (' + esc(detail) + ')' : ''}</span>`;
+}
 function vs(m){
   const h = m.home || m.a;
   return `${h === m.a ? '<b>' + tn(m.a) + '</b>' : tn(m.a)} <span class="muted">vs</span> ${h === m.b ? '<b>' + tn(m.b) + '</b>' : tn(m.b)} <span class="muted">· Heim: ${tn(h)}</span>`;
