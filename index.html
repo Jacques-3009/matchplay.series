@@ -397,7 +397,7 @@ async function loadMein(){
   }
   // Anlagen, Spieler und Aufstellungen für Vorgabe und Stroke Index (öffentlicher Stand vom Server)
   try { window.capSetup = (await apiReq('setup')).data || {}; } catch (e){ window.capSetup = {}; }
-  window.capS = {}; window.capM = {};
+  window.capS = {}; window.capM = {}; window.capVisited = {};
   box.textContent = '';
   if (!liste.length){ box.appendChild(mk('p', 'muted', 'Für dein Team sind noch keine Spiele angelegt.')); return; }
   liste.forEach(m => { window.capM[m.id] = m; box.appendChild(captainKarte(m)); });
@@ -424,7 +424,9 @@ function capRedraw(mid){
 function capGo(mid, i){ window.capH = window.capH || {}; window.capH[mid] = i; capRedraw(mid); }
 function capStep(mid, h, i, d){
   const S = window.capS[mid]; let v = S[h][i];
-  if (v == null) v = 4; else v = Math.min(20, Math.max(1, v + d));
+  const cf = capCtx((window.capM || {})[mid]).f;
+  const par = cf && Array.isArray(cf.hp) ? cf.hp[h] : 4;
+  if (v == null) v = par; else v = Math.min(20, Math.max(1, v + d));
   S[h][i] = v; capRedraw(mid);
 }
 function capSet(mid, h, i, val){
@@ -448,6 +450,12 @@ function captainKarte(m){
         window.capS[m.id] = [...Array(18)].map((_, h) => (sc[h] || [null, null, null, null]).slice(0, 4).map(v => v ?? null));
       }
       const S = window.capS[m.id], h = window.capH[m.id] || 0, f = ctx.f;
+      // Beim ersten Öffnen eines Lochs ist das Ergebnis mit Par vorbelegt (nur wenn Par bekannt ist)
+      window.capVisited = window.capVisited || {}; window.capVisited[m.id] = window.capVisited[m.id] || new Set();
+      if (!window.capVisited[m.id].has(h) && Array.isArray(f.hp)){
+        S[h] = S[h].map(v => v ?? f.hp[h]);
+        window.capVisited[m.id].add(h);
+      }
       // Übersicht: alle 18 Löcher
       let g = `<div style="overflow-x:auto"><table><tr><th>Spieler</th>${[...Array(18)].map((_, i) => `<th${i === h ? ' style="background:#dfe9f5"' : ''}>${i + 1}</th>`).join('')}<th>Σ</th></tr>`;
       const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
@@ -463,18 +471,21 @@ function captainKarte(m){
       box.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0">${[...Array(18)].map((_, i) => `<button class="btn${i === h ? '' : ' r'}" style="${i === h ? '' : 'background:#fff;color:#1b3a57;border:1px solid #b6c0c5'}" onclick="capGo('${m.id}',${i})">${i + 1}<br><small>Par ${Array.isArray(f.hp) ? f.hp[i] : '–'} · SI ${f.si[i]}</small></button>`).join('')}</div>`);
       // Loch-Karte mit Eingabe je Spieler
       let c = `<div class="card" style="margin:0 0 10px"><h4>Loch ${h + 1} · Par ${Array.isArray(f.hp) ? f.hp[h] : '–'} · Stroke Index ${f.si[h]}</h4>`;
+      const btn = (t, fn) => `<button onclick="${fn}" style="width:52px;height:52px;border:0;border-radius:4px;background:#0b3a5b;color:#fff;font-size:26px;font-weight:bold">${t}</button>`;
       ctx.names.forEach((n, p) => {
         const v = S[h][p]; const st = strokes(ctx.ph[p], h, f);
         c += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e0e6ea">
-          <div><b>${esc(n)}</b><br><span class="muted">Schläge ${ctx.ph[p]}, hier ${st} ${st === 1 ? 'Schlag' : 'Schläge'} vor</span></div>
-          <div style="white-space:nowrap">
-            <button class="btn" style="font-size:22px;padding:6px 16px" onclick="capStep('${m.id}',${h},${p},-1)">−</button>
-            <input type="number" min="1" max="20" value="${v ?? ''}" style="width:64px;font-size:22px;text-align:center" onchange="capSet('${m.id}',${h},${p},this.value)">
-            <button class="btn" style="font-size:22px;padding:6px 16px" onclick="capStep('${m.id}',${h},${p},1)">+</button>
+          <div><b>${esc(n)}</b><br><span class="muted">Vorgabe ${ctx.ph[p]}, hier ${st} ${st === 1 ? 'Schlag' : 'Schläge'} vor</span></div>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${btn('−', `capStep('${m.id}',${h},${p},-1)`)}
+            <input type="number" min="1" max="20" value="${v ?? ''}" style="width:64px;height:52px;font-size:26px;font-weight:bold;text-align:center;background:#f2ead8;border:1px solid #c9bfa5;border-radius:4px" onchange="capSet('${m.id}',${h},${p},this.value)">
+            ${btn('+', `capStep('${m.id}',${h},${p},1)`)}
+            <button title="Eintrag löschen" onclick="capSet('${m.id}',${h},${p},'')" style="width:36px;border:0;background:none;font-size:20px;color:#555">⌫</button>
           </div></div>`;
       });
       c += '</div>';
       box.insertAdjacentHTML('beforeend', c);
+      if (h < 17) box.insertAdjacentHTML('beforeend', `<button class="btn" style="width:100%;padding:12px;font-size:18px;margin-bottom:10px" onclick="capGo('${m.id}',${h + 1})">Weiter</button>`);
     }
     const b = mk('button', 'btn', 'Scores speichern');
     b.onclick = () => capSave(m);
