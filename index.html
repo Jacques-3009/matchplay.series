@@ -635,12 +635,13 @@ function captainKarte(m){
     box.appendChild(b);
   }
   if (m.status === 'bestaetigt'){
+    // Oben rechts in der Paarungskarte (der Text umfließt den Button)
     const wrap = mk('div', '');
-    wrap.style.cssText = 'margin:12px 0 20px';
+    wrap.style.cssText = 'float:right;margin:0 0 8px 12px';
     const b = mk('button', 'btn', 'Scorekarte als PDF');
     b.onclick = () => capPdf(m);
     wrap.appendChild(b);
-    box.appendChild(wrap);
+    box.insertBefore(wrap, box.firstChild);
   }
   return box;
 }
