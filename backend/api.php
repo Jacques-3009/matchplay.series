@@ -129,14 +129,14 @@ switch ($r) {
         }
         fail('Methode nicht erlaubt', 405);
 
-    case 'captain_revoke':
+    case 'captain_delete':
         require_admin();
         if ($m !== 'POST') {
             fail('Methode nicht erlaubt', 405);
         }
         $body = body_json();
-        $pdo->prepare("UPDATE captains SET active = 0 WHERE id = ?")->execute([(string)($body['id'] ?? '')]);
-        audit($pdo, 'admin', 'captain_gesperrt', (string)($body['id'] ?? ''));
+        $pdo->prepare("DELETE FROM captains WHERE id = ?")->execute([(string)($body['id'] ?? '')]);
+        audit($pdo, 'admin', 'captain_geloescht', (string)($body['id'] ?? ''));
         json_out(['ok' => true]);
 
     // Captain: eigene Daten und eigene Spiele

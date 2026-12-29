@@ -458,7 +458,7 @@ async function loadCaptains(){
   box.textContent = '';
   const card = mk('div', 'card');
   card.appendChild(mk('h3', '', 'Captain-Zugänge'));
-  card.appendChild(mk('p', 'muted', 'Jedes Team braucht einen Captain. Der Link ist der Zugang und wird nur einmal angezeigt. Mit „Sperren“ wird ein Zugang ungültig.'));
+  card.appendChild(mk('p', 'muted', 'Jedes Team braucht einen Captain. Der Link ist der Zugang und wird nur einmal angezeigt. Mit „Löschen“ wird ein Zugang endgültig entfernt.'));
   let liste = [];
   try { liste = (await apiReq('captains')).captains || []; }
   catch (e){ card.appendChild(mk('p', '', 'Nicht angemeldet.')); box.appendChild(card); return; }
@@ -475,11 +475,11 @@ async function loadCaptains(){
     if (c.active){
       const bm = mk('button', 'btn', 'E-Mail'); bm.onclick = () => linkNeu('mail', c.id, c.team_id, c.name);
       const bw = mk('button', 'btn', 'WhatsApp'); bw.onclick = () => linkNeu('wa', c.id, c.team_id, c.name);
-      const bs = mk('button', 'btn r', 'Sperren'); bs.onclick = () => revokeCap(c.id);
       td.appendChild(bm); td.appendChild(document.createTextNode(' '));
       td.appendChild(bw); td.appendChild(document.createTextNode(' '));
-      td.appendChild(bs);
     }
+    const bd = mk('button', 'btn r', 'Löschen'); bd.onclick = () => deleteCap(c.id, c.name);
+    td.appendChild(bd);
     tr.appendChild(td); tbl.appendChild(tr);
   });
   card.appendChild(tbl);
@@ -513,9 +513,9 @@ async function newCap(){
     loadCaptains();
   } catch (e){ alert('Fehler: ' + e.message); }
 }
-async function revokeCap(id){
-  if (!confirm('Captain-Zugang sperren? Der Link funktioniert danach nicht mehr.')) return;
-  try { await apiReq('captain_revoke', {method: 'POST', body: {id: id}}); loadCaptains(); }
+async function deleteCap(id, name){
+  if (!confirm('Zugang' + (name ? ' von ' + name : '') + ' endgültig löschen? Der Link funktioniert danach nicht mehr.')) return;
+  try { await apiReq('captain_delete', {method: 'POST', body: {id: id}}); loadCaptains(); }
   catch (e){ alert('Fehler: ' + e.message); }
 }
 
@@ -538,12 +538,12 @@ function sendLink(kind, link, teamId, name){
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
   }
 }
-// Neuer Link für einen bestehenden Captain; der alte wird gesperrt
+// Neuer Link für einen bestehenden Captain; der alte Zugang wird gelöscht
 async function linkNeu(kind, captainId, teamId, name){
   if (!confirm('Es wird ein neuer Link erzeugt. Der bisherige Link funktioniert danach nicht mehr. Fortfahren?')) return;
   try {
     const r = await apiReq('captains', {method: 'POST', body: {team_id: teamId, name: name || ''}});
-    await apiReq('captain_revoke', {method: 'POST', body: {id: captainId}});
+    await apiReq('captain_delete', {method: 'POST', body: {id: captainId}});
     const url = capUrl(r.token);
     window.capLinkPending = {team: teamId, url: url, name: name || ''};
     sendLink(kind, url, teamId, name || '');
