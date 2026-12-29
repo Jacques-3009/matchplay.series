@@ -674,11 +674,11 @@ function migratePlayers(){
 }
 function vSp(){
   return `<div class="card"><h3>Spieler</h3>
-  <p class="muted">Vorname, Nachname, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
-  <input id="pvn" placeholder="Vorname"> <input id="pnn" placeholder="Nachname"> <input id="ph" class="s" placeholder="HCP"> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
+  <p class="muted">Nachname, Vorname, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
+  <input id="pnn" placeholder="Nachname"> <input id="pvn" placeholder="Vorname"> <input id="ph" class="s" placeholder="HCP"> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
   <select id="pf">${D.facilities.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
   <button class="btn" onclick="addP()">Hinzufügen</button>
-  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Vorname;Nachname;HCP;Anlage)</summary>
+  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Nachname;Vorname;HCP;Anlage)</summary>
   <textarea id="pbulk" rows="6" style="width:100%"></textarea>
   <p><button class="btn" onclick="bulkP()">Importieren</button></p></details></div>
   <div class="card"><table><tr><th>Name</th><th>HCP-Index</th><th>Runden 12 / 24 Mon.</th><th>Index nach Deckel/Abzug</th><th>Heimatanlage</th><th></th></tr>
@@ -694,7 +694,7 @@ function addP(){
 function bulkP(){
   const lines = $('#pbulk').value.split('\n').map(l => l.trim()).filter(Boolean);
   for (const line of lines){
-    const [vn, nn, hcp, anl] = line.split(';').map(s => s?.trim());
+    const [nn, vn, hcp, anl] = line.split(';').map(s => s?.trim());
     if (!nn) continue;
     const f = D.facilities.find(x => anl && x.name.toLowerCase().includes(anl.toLowerCase())) || D.facilities[0];
     D.players.push({id:uid(), vn: vn || '', nn, name: pname(vn, nn), hcp:num(hcp)||0, facId:f.id});
