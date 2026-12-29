@@ -1,19 +1,32 @@
 <?php
 // Schnittstelle der App. Aufruf: api.php?r=<aktion>
-// Schritt 1: Einrichtung (setup), Anmeldung (login/logout/me).
-// Spiele, Captains und Live-Ansicht folgen in Schritt 2 und 3.
+// Schritt 1: Datenstand (setup), Admin-Anmeldung (login/logout/me)
+// Schritt 2: Spiele, Captain-Zugänge, Eintragen und Bestätigen der Ergebnisse
 
 require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/http.php';
+require __DIR__ . '/lib/matches.php';
 
 $r = $_GET['r'] ?? '';
 $m = $_SERVER['REQUEST_METHOD'];
 $pdo = db();
 
+// Wer fragt an? Admin (Sitzung) oder Captain (Token im Header)
+function caller(PDO $pdo, bool $erlaubeCaptain = true): array {
+    session_start_secure();
+    if (!empty($_SESSION['admin'])) {
+        return ['admin' => true, 'captain' => null];
+    }
+    if ($erlaubeCaptain && bearer_token() !== '') {
+        return ['admin' => false, 'captain' => captain_auth($pdo)];
+    }
+    fail('Nicht angemeldet', 401);
+    return [];
+}
+
 switch ($r) {
 
-    // Gesamter Datenstand der App (Anlagen, Spieler, Teams, Regelwerk-Daten).
-    // Lesen ist öffentlich, Schreiben nur für den Admin.
+    // Gesamter Datenstand der App. Lesen öffentlich, Schreiben nur Admin.
     case 'setup':
         if ($m === 'GET') {
             $row = $pdo->query("SELECT data, updated FROM setup WHERE id = 1")->fetch();
@@ -76,6 +89,84 @@ switch ($r) {
     case 'me':
         session_start_secure();
         json_out(['admin' => !empty($_SESSION['admin'])]);
+
+    // Spiele: Admin liest und übernimmt den Spielplan
+    case 'matches':
+        require_admin();
+        if ($m === 'GET') {
+            $rows = $pdo->query("SELECT * FROM matches ORDER BY group_id, id")->fetchAll();
+            json_out(['matches' => array_map('match_public', $rows)]);
+        }
+        if ($m === 'PUT') {
+            $body = body_json();
+            if (!isset($body['matches']) || !is_array($body['matches'])) {
+                fail('Ungültige Spielliste');
+            }
+            $n = matches_sync($pdo, $body['matches']);
+            audit($pdo, 'admin', 'spielplan_uebernommen', '', (string)$n);
+            json_out(['ok' => true, 'anzahl' => $n]);
+        }
+        fail('Methode nicht erlaubt', 405);
+
+    // Captain-Zugänge: Admin erzeugt, zeigt und sperrt sie
+    case 'captains':
+        require_admin();
+        if ($m === 'GET') {
+            $rows = $pdo->query("SELECT id, team_id, name, active, created FROM captains ORDER BY team_id, created")->fetchAll();
+            json_out(['captains' => $rows]);
+        }
+        if ($m === 'POST') {
+            $body = body_json();
+            $team = trim((string)($body['team_id'] ?? ''));
+            if ($team === '') {
+                fail('Team fehlt');
+            }
+            $token = captain_create($pdo, $team, trim((string)($body['name'] ?? '')));
+            audit($pdo, 'admin', 'captain_angelegt', $team);
+            // Der Klartext-Token wird nur hier einmal ausgegeben
+            json_out(['ok' => true, 'token' => $token]);
+        }
+        fail('Methode nicht erlaubt', 405);
+
+    case 'captain_revoke':
+        require_admin();
+        if ($m !== 'POST') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $body = body_json();
+        $pdo->prepare("UPDATE captains SET active = 0 WHERE id = ?")->execute([(string)($body['id'] ?? '')]);
+        audit($pdo, 'admin', 'captain_gesperrt', (string)($body['id'] ?? ''));
+        json_out(['ok' => true]);
+
+    // Captain: eigene Daten und eigene Spiele
+    case 'captain_me':
+        $c = captain_auth($pdo);
+        json_out(['team_id' => $c['team_id'], 'name' => $c['name']]);
+
+    case 'captain_matches':
+        if ($m !== 'GET') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $c = captain_auth($pdo);
+        json_out(['matches' => captain_matches($pdo, $c)]);
+
+    // Ergebnis eintragen (Heim-Captain) oder korrigieren (Admin)
+    case 'match_scores':
+        if ($m !== 'PUT') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $who = caller($pdo);
+        match_save_scores($pdo, (string)($_GET['id'] ?? ''), body_json(), $who['captain'], $who['admin']);
+        json_out(['ok' => true]);
+
+    // Ergebnis bestätigen (Gegner-Captain) oder nach 48 Stunden (Admin)
+    case 'match_confirm':
+        if ($m !== 'POST') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $who = caller($pdo);
+        match_confirm($pdo, (string)($_GET['id'] ?? ''), $who['captain'], $who['admin']);
+        json_out(['ok' => true]);
 
     default:
         fail('Unbekannte Anfrage', 404);
