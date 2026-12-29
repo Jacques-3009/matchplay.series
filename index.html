@@ -635,9 +635,12 @@ function captainKarte(m){
     box.appendChild(b);
   }
   if (m.status === 'bestaetigt'){
+    const wrap = mk('div', '');
+    wrap.style.cssText = 'margin:12px 0 20px';
     const b = mk('button', 'btn', 'Scorekarte als PDF');
     b.onclick = () => capPdf(m);
-    box.appendChild(b);
+    wrap.appendChild(b);
+    box.appendChild(wrap);
   }
   return box;
 }
