@@ -502,7 +502,7 @@ function captainKarte(m){
         return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="${BOX(rd)}background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${cnt[t]}</span>${lab}</span>`; }).join('');
       box.insertAdjacentHTML('beforeend', `<div style="margin:8px 0 12px">${leg}</div>`);
       // Lochauswahl
-      box.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0">${[...Array(18)].map((_, i) => `<button class="btn${i === h ? '' : ' r'}" style="${i === h ? '' : 'background:#fff;color:#1b3a57;border:1px solid #b6c0c5'}" onclick="capGo('${m.id}',${i})">${i + 1}<br><small>Par ${Array.isArray(f.hp) ? f.hp[i] : '–'} · SI ${f.si[i]}</small></button>`).join('')}</div>`);
+      box.insertAdjacentHTML('beforeend', `<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:10px 0">${[...Array(18)].map((_, i) => `<button onclick="capGo('${m.id}',${i})" style="padding:8px 2px;border:1px solid ${i === h ? '#003a5d' : '#c9d3da'};border-radius:2px;background:${i === h ? '#003a5d' : '#fff'};color:${i === h ? '#fff' : '#003a5d'};cursor:pointer;line-height:1.2"><div style="font-size:20px;font-weight:bold">${i + 1}</div><div style="font-size:12px">Par ${Array.isArray(f.hp) ? f.hp[i] : '–'}</div></button>`).join('')}</div>`);
       // Loch-Karte mit Eingabe je Spieler
       const lG = Array.isArray(f.lenG) ? f.lenG[h] : '–', lR = Array.isArray(f.lenR) ? f.lenR[h] : '–';
       const arrow = (t, to, dis) => `<button onclick="capGo('${m.id}',${to})" ${dis ? 'disabled' : ''} style="width:44px;height:44px;border:1px solid #9fb3c4;background:transparent;color:#fff;font-size:22px;border-radius:2px;${dis ? 'opacity:.35;' : ''}">${t}</button>`;
