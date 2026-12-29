@@ -475,6 +475,23 @@ function capMatch(m, ctx, S, done){
   else { const last = per[played - 1]; text = `Stand nach Loch ${played}: ${last === 0 ? 'AS' : (last > 0 ? hn : an) + ' ' + lab(last)}`; }
   return {per, text, res, lab, hn, an};
 }
+// Nur-Lese-Scorekarte für den Gast-Captain: alle gespeicherten Scores, Matchstand und Endergebnis
+function capRoGrid(m, ctx){
+  const f = ctx.f, S = [...Array(18)].map((_, i) => ((m.scores || [])[i] || [null, null, null, null]).slice(0, 4));
+  const MS = capMatch(m, ctx, S);
+  const sum = (arr, a, b) => { const v = arr.slice(a, b).filter(x => Number.isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) : ''; };
+  const hpAll = Array.isArray(f.hp) ? f.hp : [];
+  const I = [...Array(18)].map((_, i) => i);
+  const row = (label, vals, cls = '') => `<tr><td class="${cls}">${label}</td>${I.map(i => `<td>${vals[i] ?? ''}</td>${i === 8 ? `<td style="background:#f2ead8"><b>${sum(vals, 0, 9)}</b></td>` : ''}`).join('')}<td style="background:#f2ead8"><b>${sum(vals, 0, 18)}</b></td></tr>`;
+  let t = `<tr><th style="text-align:left">Spieler</th>${I.map(i => `<th>${i + 1}</th>${i === 8 ? '<th style="background:#f2ead8">Out</th>' : ''}`).join('')}<th style="background:#d4a017;color:#fff">In</th></tr>`;
+  t += row('Par', hpAll, 'muted') + row('Stroke Index', f.si || [], 'muted');
+  ctx.names.forEach((n, p) => { t += row(`${esc(n)} <span class="muted">(Vorgabe ${ctx.ph[p]})</span>`, I.map(i => S[i][p])); });
+  t += `<tr><td><b>Matchstand</b></td>${I.map(i => msCell(MS.per[i], MS.lab) + (i === 8 ? '<td></td>' : '')).join('')}<td></td></tr>`;
+  const res = MS.res && MS.res.leader ? `Ergebnis: ${esc(MS.res.leader)} gewinnt ${MS.res.text}` : MS.text;
+  return `<div style="margin:10px 0 4px;font-size:17px"><b>${res}</b></div>
+    <div class="muted" style="margin-bottom:6px">Blau: ${esc(MS.hn)} vorn · Rot: ${esc(MS.an)} vorn</div>
+    <div style="overflow-x:auto"><table class="cgrid">${t}</table></div>`;
+}
 // Zelle für den Matchstand: blau = Heimteam vorn, rot = Gastteam vorn
 function msCell(up, lab){
   if (up == null) return '<td></td>';
@@ -581,6 +598,12 @@ function captainKarte(m){
     const b = mk('button', 'btn', 'Scores speichern');
     b.onclick = () => capSave(m);
     box.appendChild(b);
+  }
+  // Gast-Captain (und Captain nach der Bestätigung): Scorekarte nur lesend mit Matchstand
+  if (!m.darf_eintragen){
+    const ctx = capCtx(m);
+    if (ctx.f) box.insertAdjacentHTML('beforeend', capRoGrid(m, ctx));
+    else box.appendChild(mk('p', 'muted', 'Die Anlage dieses Spiels ist auf diesem Gerät noch nicht bekannt. Bitte die Seite später neu laden.'));
   }
   if (m.darf_bestaetigen){
     const b = mk('button', 'btn', 'Ergebnis bestätigen');
