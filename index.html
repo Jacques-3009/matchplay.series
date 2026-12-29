@@ -461,12 +461,36 @@ function captainKarte(m){
       const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
       g += `<tr><td class="muted">Par</td>${[...Array(18)].map((_, i) => `<td${i === h ? ' style="background:#dfe9f5"' : ''}>${hp(i)}</td>`).join('')}<td><b>${Array.isArray(f.hp) ? f.hp.reduce((s, x) => s + x, 0) : ''}</b></td></tr>`;
       g += `<tr><td class="muted">Stroke Index</td>${f.si.map((v, i) => `<td class="muted"${i === h ? ' style="background:#dfe9f5"' : ''}>${v}</td>`).join('')}<td></td></tr>`;
+      // Ergebnis-Farben wie FOREMAT: Eagle, Birdie, Par, Bogey, Doppelbogey und mehr
+      const TYP = {eagle: ['#f0b90b', '#000', '50%'], birdie: ['#d32f2f', '#fff', '50%'], par: ['#dcedc8', '#000', '3px'], bogey: ['#cfe3f5', '#000', '3px'], double: ['#0b3a5b', '#fff', '3px']};
+      const typ = (v, par) => { if (v == null || !Number.isFinite(par)) return null; const d = v - par; return d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : 'double'; };
+      const cnt = {eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0};
+      const kasten = (v, par) => {
+        const t = typ(v, par); if (!t) return v ?? '';
+        const [bg, fg, rd] = TYP[t];
+        return `<span style="display:inline-block;min-width:22px;padding:1px 4px;background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${v}</span>`;
+      };
       ctx.names.forEach((n, p) => {
+        // Vorgabe-Zeile: je Vorgabeschlag ein Strich auf dem Loch
+        g += `<tr><td class="muted">Vorgabe ${ctx.ph[p]}</td>` + [...Array(18)].map((_, hh) => {
+          const k = strokes(ctx.ph[p], hh, f); let s = '';
+          for (let j = 0; j < k; j++) s += '<span style="display:inline-block;width:3px;height:12px;background:#0b3a5b;margin:0 1px"></span>';
+          return `<td${hh === h ? ' style="background:#dfe9f5"' : ''}>${s}</td>`;
+        }).join('') + `<td><b>${ctx.ph[p]}</b></td></tr>`;
+        // Ergebnis-Zeile
         let sum = 0;
-        g += `<tr><td>${esc(n)} <span class="muted">Schläge ${ctx.ph[p]}</span></td>` + S.map((r, hh) => { if (r[p] != null) sum += r[p]; return `<td${hh === h ? ' style="background:#dfe9f5"' : ''}>${r[p] ?? ''}</td>`; }).join('') + `<td><b>${sum || ''}</b></td></tr>`;
+        g += `<tr><td><b>${esc(n)}</b></td>` + S.map((r, hh) => {
+          if (r[p] != null) sum += r[p];
+          const t = typ(r[p], f.hp ? f.hp[hh] : NaN); if (t) cnt[t]++;
+          return `<td${hh === h ? ' style="background:#dfe9f5"' : ''}>${kasten(r[p], f.hp ? f.hp[hh] : NaN)}</td>`;
+        }).join('') + `<td><b>${sum || ''}</b></td></tr>`;
       });
       g += '</table></div>';
       box.insertAdjacentHTML('beforeend', g);
+      // Legende mit der Anzahl je Ergebnis (alle Spieler dieses Spiels)
+      const leg = Object.keys(TYP).map(t => { const [bg, fg, rd] = TYP[t]; const lab = {eagle: 'Eagle', birdie: 'Birdie', par: 'Par', bogey: 'Bogey', double: 'Doppelbogey und mehr'}[t];
+        return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="display:inline-block;min-width:24px;text-align:center;padding:2px 4px;background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${cnt[t]}</span>${lab}</span>`; }).join('');
+      box.insertAdjacentHTML('beforeend', `<div style="margin:8px 0 12px">${leg}</div>`);
       // Lochauswahl
       box.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0">${[...Array(18)].map((_, i) => `<button class="btn${i === h ? '' : ' r'}" style="${i === h ? '' : 'background:#fff;color:#1b3a57;border:1px solid #b6c0c5'}" onclick="capGo('${m.id}',${i})">${i + 1}<br><small>Par ${Array.isArray(f.hp) ? f.hp[i] : '–'} · SI ${f.si[i]}</small></button>`).join('')}</div>`);
       // Loch-Karte mit Eingabe je Spieler
