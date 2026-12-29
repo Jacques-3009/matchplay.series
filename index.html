@@ -483,6 +483,14 @@ async function loadCaptains(){
   const p = mk('p'); p.appendChild(sel); p.appendChild(document.createTextNode(' ')); p.appendChild(nameIn); p.appendChild(document.createTextNode(' ')); p.appendChild(go2);
   card.appendChild(p);
   const out = mk('div'); out.id = 'capOut'; card.appendChild(out);
+  // Frisch erzeugter Link bleibt sichtbar, bis man den Reiter verlässt
+  if (window.capLinkPending){
+    const pend = window.capLinkPending;
+    out.appendChild(mk('p', '', 'Link für ' + teamName(pend.team) + ' (wird nur jetzt angezeigt, bitte direkt an den Captain senden):'));
+    const inp = mk('input'); inp.readOnly = true; inp.value = pend.url; inp.style.width = '100%';
+    inp.onfocus = () => inp.select();
+    out.appendChild(inp);
+  }
   box.appendChild(card);
 }
 async function newCap(){
@@ -491,9 +499,7 @@ async function newCap(){
   try {
     const r = await apiReq('captains', {method: 'POST', body: {team_id: team, name: name}});
     const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#captain=' + r.token;
-    const out = $('#capOut'); out.textContent = '';
-    out.appendChild(mk('p', '', 'Link für ' + teamName(team) + ' (nur jetzt sichtbar, bitte direkt an den Captain weitergeben):'));
-    out.appendChild(mk('code', '', url));
+    window.capLinkPending = {team: team, url: url};
     loadCaptains();
   } catch (e){ alert('Fehler: ' + e.message); }
 }
@@ -505,6 +511,7 @@ async function revokeCap(id){
 
 // Nach jedem Neuzeichnen: Admin- und Captain-Bereiche nachladen
 function afterRender(){
+  if (D.tab !== 'teams') window.capLinkPending = null; // Link nur, solange man im Reiter Teams bleibt
   if (D.tab === 'teams' && SRV.admin) loadCaptains();
   if (D.tab === 'mein') loadMein();
 }
