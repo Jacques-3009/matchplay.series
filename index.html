@@ -473,10 +473,12 @@ function captainKarte(m){
       const TYP = {eagle: ['#f0b90b', '#000', '50%'], birdie: ['#d32f2f', '#fff', '50%'], par: ['#dcedc8', '#000', '3px'], bogey: ['#cfe3f5', '#000', '3px'], double: ['#0b3a5b', '#fff', '3px']};
       const typ = (v, par) => { if (v == null || !Number.isFinite(par)) return null; const d = v - par; return d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : 'double'; };
       const cnt = {eagle: 0, birdie: 0, par: 0, bogey: 0, double: 0};
+      // Kreise (Eagle, Birdie) quadratisch mit gleicher Breite und Höhe, Rechtecke mit fester Höhe
+      const BOX = rd => rd === '50%' ? 'display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;' : 'display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 4px;box-sizing:border-box;';
       const kasten = (v, par) => {
         const t = typ(v, par); if (!t) return v ?? '';
         const [bg, fg, rd] = TYP[t];
-        return `<span style="display:inline-block;min-width:22px;padding:1px 4px;background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${v}</span>`;
+        return `<span style="${BOX(rd)}background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${v}</span>`;
       };
       ctx.names.forEach((n, p) => {
         // Vorgabe-Zeile: je Vorgabeschlag ein Strich auf dem Loch
@@ -496,7 +498,7 @@ function captainKarte(m){
       box.insertAdjacentHTML('beforeend', g);
       // Legende mit der Anzahl je Ergebnis (alle Spieler dieses Spiels)
       const leg = Object.keys(TYP).map(t => { const [bg, fg, rd] = TYP[t]; const lab = {eagle: 'Eagle', birdie: 'Birdie', par: 'Par', bogey: 'Bogey', double: 'Doppelbogey und mehr'}[t];
-        return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="display:inline-block;min-width:24px;text-align:center;padding:2px 4px;background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${cnt[t]}</span>${lab}</span>`; }).join('');
+        return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="${BOX(rd)}background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${cnt[t]}</span>${lab}</span>`; }).join('');
       box.insertAdjacentHTML('beforeend', `<div style="margin:8px 0 12px">${leg}</div>`);
       // Lochauswahl
       box.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0">${[...Array(18)].map((_, i) => `<button class="btn${i === h ? '' : ' r'}" style="${i === h ? '' : 'background:#fff;color:#1b3a57;border:1px solid #b6c0c5'}" onclick="capGo('${m.id}',${i})">${i + 1}<br><small>Par ${Array.isArray(f.hp) ? f.hp[i] : '–'} · SI ${f.si[i]}</small></button>`).join('')}</div>`);
