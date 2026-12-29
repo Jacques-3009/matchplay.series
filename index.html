@@ -442,6 +442,37 @@ function capSet(mid, h, i, val){
   if (v != null && (v < 1 || v > 20)){ alert('Bitte einen Wert zwischen 1 und 20 eingeben.'); capRedraw(mid); return; }
   window.capS[mid][h][i] = v; capRedraw(mid);
 }
+// Matchplay wie FOREMAT: je Team zählt das beste Netto-Ergebnis (Brutto minus Vorgabeschläge des Lochs).
+// Das niedrigere Team-Ergebnis gewinnt das Loch. Rückgabe: Stand je Loch, Endergebnis und Ergebnistext.
+function capMatch(m, ctx, S){
+  const f = ctx.f, names = ctx.names;
+  const hn = teamName(m.home_team), an = teamName(m.away_team);
+  const best = (h, idx) => { let b = null; idx.forEach(p => { const v = (S[h] || [])[p]; if (v == null) return; const n = v - strokes(ctx.ph[p], h, f); if (b === null || n < b) b = n; }); return b; };
+  const per = [...Array(18)].map(() => null);
+  let up = 0, played = 0, res = null;
+  for (let h = 0; h < 18; h++){
+    const hb = best(h, [0, 1]), ab = best(h, [2, 3]);
+    if (hb === null || ab === null) break;
+    if (hb < ab) up++; else if (ab < hb) up--;
+    played++; per[h] = up;
+    const rem = 18 - played;
+    if (Math.abs(up) > rem){ res = {leader: up > 0 ? hn : an, text: `${Math.abs(up)} & ${rem}`}; break; }
+  }
+  if (!res && played === 18) res = up === 0 ? {leader: null, text: 'geteilt'} : {leader: up > 0 ? hn : an, text: `${Math.abs(up)} UP`};
+  const lab = up => up === 0 ? 'AS' : `${Math.abs(up)} UP`;
+  let text;
+  if (res && res.leader) text = `Ergebnis: ${res.leader} gewinnt ${res.text}`;
+  else if (res) text = 'Ergebnis: geteilt (AS nach 18 Löchern)';
+  else if (played === 0) text = 'Noch kein Loch gewertet';
+  else { const last = per[played - 1]; text = `Stand nach Loch ${played}: ${last === 0 ? 'AS' : (last > 0 ? hn : an) + ' ' + lab(last)}`; }
+  return {per, text, res, lab, hn, an};
+}
+// Zelle für den Matchstand: blau = Heimteam vorn, rot = Gastteam vorn
+function msCell(up, lab){
+  if (up == null) return '<td></td>';
+  const st = up > 0 ? 'background:#dfe9f5;color:#003a5d' : up < 0 ? 'background:#f6dede;color:#8a1c1c' : 'background:#eee;color:#444';
+  return `<td style="${st};font-weight:bold">${lab(up)}</td>`;
+}
 function captainKarte(m){
   const box = mk('div', 'spiel'); box.id = 'spiel_' + m.id;
   box.appendChild(mk('div', 'paarung', teamName(m.home_team) + ' – ' + teamName(m.away_team)));
@@ -458,6 +489,7 @@ function captainKarte(m){
         window.capS[m.id] = [...Array(18)].map((_, h) => (sc[h] || [null, null, null, null]).slice(0, 4).map(v => v ?? null));
       }
       const S = window.capS[m.id], h = window.capH[m.id] || 0, f = ctx.f;
+      const MS = capMatch(m, ctx, S);
       // Beim ersten Öffnen eines Lochs ist das Ergebnis mit Par vorbelegt (nur wenn Par bekannt ist)
       window.capVisited = window.capVisited || {}; window.capVisited[m.id] = window.capVisited[m.id] || new Set();
       if (!window.capVisited[m.id].has(h) && Array.isArray(f.hp)){
@@ -499,11 +531,13 @@ function captainKarte(m){
           return `<td${SEL(hh)}>${kasten(r[p], f.hp ? f.hp[hh] : NaN)}</td>${hh === 8 ? SUB(sumA(col, 0, 9)) : ''}`;
         }).join('') + SUB(sumA(col, 0, 18)) + '</tr>';
       });
+      g += `<tr><td class="muted"><b>Matchstand</b></td>${MS.per.map((u, i) => msCell(u, MS.lab) + (i === 8 ? '<td></td>' : '')).join('')}<td></td></tr>`;
       g += '</table></div>';
       box.insertAdjacentHTML('beforeend', g);
       // Legende mit der Anzahl je Ergebnis (alle Spieler dieses Spiels)
       const leg = Object.keys(TYP).map(t => { const [bg, fg, rd] = TYP[t]; const lab = {eagle: 'Eagle', birdie: 'Birdie', par: 'Par', bogey: 'Bogey', double: 'Doppelbogey und mehr'}[t];
         return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="${BOX(rd)}background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${cnt[t]}</span>${lab}</span>`; }).join('');
+      box.insertAdjacentHTML('beforeend', `<div style="margin:10px 0 4px;font-size:17px"><b>${esc(MS.text)}</b></div><div class="muted" style="margin-bottom:6px">Blau: ${esc(MS.hn)} vorn · Rot: ${esc(MS.an)} vorn</div>`);
       box.insertAdjacentHTML('beforeend', `<div style="margin:8px 0 12px">${leg}</div>`);
       // Lochauswahl
       box.insertAdjacentHTML('beforeend', `<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:10px 0">${[...Array(18)].map((_, i) => `<button onclick="capGo('${m.id}',${i})" style="padding:8px 2px;border:1px solid ${i === h ? '#003a5d' : '#c9d3da'};border-radius:2px;background:${i === h ? '#003a5d' : '#fff'};color:${i === h ? '#fff' : '#003a5d'};cursor:pointer;line-height:1.2"><div style="font-size:20px;font-weight:bold">${i + 1}</div><div style="font-size:12px">Par ${Array.isArray(f.hp) ? f.hp[i] : '–'}</div></button>`).join('')}</div>`);
@@ -556,6 +590,7 @@ function capPdf(m){
   const ctx = capCtx(m);
   if (!ctx.f){ alert('Die Anlage dieses Spiels ist auf diesem Gerät nicht bekannt. Bitte die Seite neu laden.'); return; }
   const f = ctx.f, S = m.scores || [];
+  const MS = capMatch(m, ctx, S);
   const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
   const sum = (arr, a, b) => { const v = arr.slice(a, b).filter(x => Number.isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) : ''; };
   const colsR = [...Array(18)].map((_, i) => i);
@@ -563,6 +598,7 @@ function capPdf(m){
   const rowOf = (label, vals, cls = '') => `<tr class="${cls}"><td class="n">${label}</td>${colsR.map(i => `<td>${vals[i] ?? ''}</td>${i === 8 ? `<td class="s">${sum(vals, 0, 9)}</td>` : ''}`).join('')}<td class="s">${sum(vals, 0, 18)}</td></tr>`;
   const hpAll = Array.isArray(f.hp) ? f.hp : [];
   let body = rowOf('Par', hpAll, 'meta') + rowOf('Stroke Index', f.si || [], 'meta');
+  const msRow = `<tr><td class="n"><b>Matchstand</b></td>${colsR.map(i => msCell(MS.per[i], MS.lab) + (i === 8 ? '<td></td>' : '')).join('')}<td></td></tr>`;
   ctx.names.forEach((n, p) => {
     const vals = colsR.map(i => (S[i] || [])[p] ?? null);
     body += rowOf(`${esc(n)} <span class="meta">(Vorgabe ${ctx.ph[p]}, ${ctx.tees[p] === 'rot' ? 'Rot' : 'Gelb'})</span>`, vals);
@@ -580,7 +616,8 @@ function capPdf(m){
     <h1>Scorekarte · ${esc(f.name)}</h1>
     <p><b>${esc(teamName(m.home_team))} – ${esc(teamName(m.away_team))}</b></p>
     <p>Status: bestätigt</p>
-    <table>${thead}${body}</table>
+    <p><b>${esc(MS.text)}</b></p>
+    <table>${thead}${body}${msRow}</table>
   </body></html>`;
   const w = window.open('', '_blank');
   if (!w){ alert('Das Fenster konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.'); return; }
