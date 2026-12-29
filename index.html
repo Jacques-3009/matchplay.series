@@ -483,14 +483,15 @@ function captainKarte(m){
       };
       ctx.names.forEach((n, p) => {
         // Vorgabe-Zeile: je Vorgabeschlag ein Strich auf dem Loch
-        g += `<tr><td class="muted">Vorgabe ${ctx.ph[p]}</td>` + [...Array(18)].map((_, hh) => {
+        const TINT = p < 2 ? ' style="background:#eef5fb"' : ''; // Heimteam leicht schattiert, Gastteam hell
+        g += `<tr${TINT}><td class="muted">Vorgabe ${ctx.ph[p]}</td>` + [...Array(18)].map((_, hh) => {
           const k = strokes(ctx.ph[p], hh, f); let s = '';
           for (let j = 0; j < k; j++) s += '<span style="display:inline-block;width:3px;height:12px;background:#0b3a5b;margin:0 1px"></span>';
           return `<td${SEL(hh)}>${s}</td>${hh === 8 ? '<td></td>' : ''}`;
         }).join('') + `<td><b>${ctx.ph[p]}</b></td></tr>`;
         // Ergebnis-Zeile mit Out (Loch 1–9) und In (gesamt)
         const col = S.map(r => r[p]);
-        g += `<tr><td><b>${esc(n)}</b></td>` + S.map((r, hh) => {
+        g += `<tr${TINT}><td><b>${esc(n)}</b></td>` + S.map((r, hh) => {
           const t = typ(r[p], f.hp ? f.hp[hh] : NaN); if (t) cnt[t]++;
           return `<td${SEL(hh)}>${kasten(r[p], f.hp ? f.hp[hh] : NaN)}</td>${hh === 8 ? SUB(sumA(col, 0, 9)) : ''}`;
         }).join('') + SUB(sumA(col, 0, 18)) + '</tr>';
