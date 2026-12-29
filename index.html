@@ -232,7 +232,7 @@ function mstate(m){
   return {rows, done, text, winner: done ? (up > 0 ? 'a' : up < 0 ? 'b' : 'h') : null, up, holesA: hA, holesB: hB, played, extraRows};
 }
 
-function go(t){ D.tab = t; D.open = null; save(); render(); }
+function go(t){ D.tab = t; D.open = null; save(); render(); if (t === 'plan') queue(loadServerMatches); }
 
 /* ---------- Rollen und Server-Anbindung (Schritt 4) ----------
    Admin: Anmeldung mit E-Mail und Passwort am Server (Sitzung).
@@ -369,6 +369,7 @@ async function doLogin(){
     SRV.admin = true; D.role = 'admin'; D.tab = 'teams'; D.open = null;
     await pullSetup(); await pullScores();
     saveLocal(); render();
+    queue(loadServerMatches);
   } catch (e){ $('#lerr').textContent = e.message; }
 }
 
@@ -1199,6 +1200,26 @@ function setFac(mid, fid){
   if (vc && !vc.ok && !confirm(`Die Captains liegen ${Math.round(vc.d)} km auseinander (Luftlinie). Der Platz ist ${Math.round(vc.da)} km vom einen und ${Math.round(vc.db)} km vom anderen entfernt. Der Unterschied soll höchstens 20 km sein (Regelwerk 5). Trotzdem wählen?`)){ render(); return; }
   m.fac = fid; save(); render();
   pushTermin(m);
+}
+// Termin und Anlage aus dem Server übernehmen (der Server ist die Quelle, wenn der Captain den Termin gesetzt hat)
+async function loadServerMatches(){
+  if (!SRV.admin) return;
+  let r;
+  try { r = await apiReq('matches'); } catch (e){ return; }
+  const byId = {};
+  (r.matches || []).forEach(x => { byId[x.id] = x; });
+  let ch = false;
+  D.matches.forEach(m => {
+    const s = byId[m.id]; if (!s) return;
+    if (s.termin_datum && s.termin_zeit){
+      const cur = m.fixed || {};
+      if (cur.date !== s.termin_datum || cur.time !== s.termin_zeit){
+        m.fixed = {date: s.termin_datum, time: s.termin_zeit, by: cur.by || 'captain'}; ch = true;
+      }
+    }
+    if (s.facility_id && s.facility_id !== m.fac){ m.fac = s.facility_id; ch = true; }
+  });
+  if (ch){ saveLocal(); render(); }
 }
 // Termin und Anlage des Matches auf den Server schreiben (nur wenn der Admin angemeldet ist)
 function pushTermin(m){
