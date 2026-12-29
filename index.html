@@ -622,10 +622,13 @@ function anlDetail(){
   const tee = f.tees && f.tees.length ? ` · Abschlag: ${esc(f.tees[f.tee]?.name || '')}` : '';
   return `<div class="card" style="margin:10px 0"><h3>Anlage prüfen: ${esc(f.name)}</h3>
   <p>${o.length ? `<b style="color:#9b2c2c">Noch offen: ${esc(o.join(', '))}</b>` : 'Alle Werte sind gesetzt. Bitte mit der offiziellen Scorekarte vergleichen.'}</p>
-  <p class="muted">Par ${f.par} · CR ${f.cr} · Slope ${f.slope}${tee}</p>
+  <p><label>Par <input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></label>
+  <label>CR <input class="s" type="number" step="0.1" value="${f.cr}" onchange="fu('${f.id}','cr',this.value)"></label>
+  <label>Slope <input class="s" type="number" value="${f.slope}" onchange="fu('${f.id}','slope',this.value)"></label></p>
+  <p class="muted">${tee ? tee.replace(' · ', '') : ''}</p>
   <div style="overflow-x:auto"><table><tr><th>Loch</th>${[...Array(18)].map((_, h) => `<th>${h + 1}</th>`).join('')}</tr>
   <tr><th>Stroke Index</th>${f.si.map(v => `<td>${v}</td>`).join('')}</tr></table></div>
-  <p class="muted">Änderungen in der Tabelle unten vornehmen (Stroke Index: 18 verschiedene Zahlen von 1 bis 18).</p>
+  <p><label>Stroke Index Loch 1–18 (18 Zahlen von 1 bis 18, mit Komma getrennt): <input value="${f.si.join(',')}" style="width:340px" onchange="fsi('${f.id}',this.value)"></label></p>
   <p><button class="btn" onclick="closeAnl()">Schließen</button></p></div>`;
 }
 // Abschlag wählen: setzt CR, Slope und Par des Platzes
