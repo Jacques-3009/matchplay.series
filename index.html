@@ -472,7 +472,14 @@ async function loadCaptains(){
     tr.appendChild(mk('td', '', c.name || '–'));
     tr.appendChild(mk('td', '', c.active ? 'aktiv' : 'gesperrt'));
     const td = mk('td');
-    if (c.active){ const b = mk('button', 'btn r', 'Sperren'); b.onclick = () => revokeCap(c.id); td.appendChild(b); }
+    if (c.active){
+      const bm = mk('button', 'btn', 'E-Mail'); bm.onclick = () => linkNeu('mail', c.id, c.team_id, c.name);
+      const bw = mk('button', 'btn', 'WhatsApp'); bw.onclick = () => linkNeu('wa', c.id, c.team_id, c.name);
+      const bs = mk('button', 'btn r', 'Sperren'); bs.onclick = () => revokeCap(c.id);
+      td.appendChild(bm); td.appendChild(document.createTextNode(' '));
+      td.appendChild(bw); td.appendChild(document.createTextNode(' '));
+      td.appendChild(bs);
+    }
     tr.appendChild(td); tbl.appendChild(tr);
   });
   card.appendChild(tbl);
@@ -490,6 +497,9 @@ async function loadCaptains(){
     const inp = mk('input'); inp.readOnly = true; inp.value = pend.url; inp.style.width = '100%';
     inp.onfocus = () => inp.select();
     out.appendChild(inp);
+    const pm = mk('button', 'btn', 'Per E-Mail senden'); pm.onclick = () => sendLink('mail', pend.url, pend.team, pend.name);
+    const pw = mk('button', 'btn', 'Per WhatsApp senden'); pw.onclick = () => sendLink('wa', pend.url, pend.team, pend.name);
+    out.appendChild(mk('p', '')); out.appendChild(pm); out.appendChild(document.createTextNode(' ')); out.appendChild(pw);
   }
   box.appendChild(card);
 }
@@ -498,8 +508,8 @@ async function newCap(){
   if (!team){ alert('Bitte ein Team wählen.'); return; }
   try {
     const r = await apiReq('captains', {method: 'POST', body: {team_id: team, name: name}});
-    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#captain=' + r.token;
-    window.capLinkPending = {team: team, url: url};
+    const url = capUrl(r.token);
+    window.capLinkPending = {team: team, url: url, name: name};
     loadCaptains();
   } catch (e){ alert('Fehler: ' + e.message); }
 }
@@ -507,6 +517,38 @@ async function revokeCap(id){
   if (!confirm('Captain-Zugang sperren? Der Link funktioniert danach nicht mehr.')) return;
   try { await apiReq('captain_revoke', {method: 'POST', body: {id: id}}); loadCaptains(); }
   catch (e){ alert('Fehler: ' + e.message); }
+}
+
+// Versand: Textvorlage in der Du-Form, Link wird eingesetzt
+function capUrl(token){ return location.origin + location.pathname.replace(/[^/]*$/, '') + '#captain=' + token; }
+function capText(name, team, link){
+  return (name ? 'Hallo ' + name + ',' : 'Hallo,') + '\n\n' +
+    'du bist Captain von ' + team + ' bei der Golf Absolute Matchplay Series 2027.\n\n' +
+    'Über deinen persönlichen Link trägst du die Scores eurer Heimspiele ein und bestätigst die Ergebnisse eurer Gegner:\n' +
+    link + '\n\n' +
+    'Öffne den Link im Browser auf deinem Handy (Safari oder Chrome). Gib ihn bitte nicht weiter, denn wer ihn hat, kann für euer Team Ergebnisse eintragen.\n\n' +
+    'Bei Fragen melde dich einfach bei mir.\n\nViele Grüße\nJacques Casez';
+}
+function sendLink(kind, link, teamId, name){
+  const text = capText(name, teamName(teamId), link);
+  if (kind === 'mail'){
+    const betreff = 'Dein Captain-Zugang – Golf Absolute Matchplay Series 2027';
+    location.href = 'mailto:?subject=' + encodeURIComponent(betreff) + '&body=' + encodeURIComponent(text);
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  }
+}
+// Neuer Link für einen bestehenden Captain; der alte wird gesperrt
+async function linkNeu(kind, captainId, teamId, name){
+  if (!confirm('Es wird ein neuer Link erzeugt. Der bisherige Link funktioniert danach nicht mehr. Fortfahren?')) return;
+  try {
+    const r = await apiReq('captains', {method: 'POST', body: {team_id: teamId, name: name || ''}});
+    await apiReq('captain_revoke', {method: 'POST', body: {id: captainId}});
+    const url = capUrl(r.token);
+    window.capLinkPending = {team: teamId, url: url, name: name || ''};
+    sendLink(kind, url, teamId, name || '');
+    loadCaptains();
+  } catch (e){ alert('Fehler: ' + e.message); }
 }
 
 // Nach jedem Neuzeichnen: Admin- und Captain-Bereiche nachladen
