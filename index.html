@@ -450,6 +450,8 @@ function captainKarte(m){
       const S = window.capS[m.id], h = window.capH[m.id] || 0, f = ctx.f;
       // Übersicht: alle 18 Löcher
       let g = `<div style="overflow-x:auto"><table><tr><th>Spieler</th>${[...Array(18)].map((_, i) => `<th${i === h ? ' style="background:#dfe9f5"' : ''}>${i + 1}</th>`).join('')}<th>Σ</th></tr>`;
+      const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
+      g += `<tr><td class="muted">Par</td>${[...Array(18)].map((_, i) => `<td${i === h ? ' style="background:#dfe9f5"' : ''}>${hp(i)}</td>`).join('')}<td><b>${Array.isArray(f.hp) ? f.hp.reduce((s, x) => s + x, 0) : ''}</b></td></tr>`;
       g += `<tr><td class="muted">Stroke Index</td>${f.si.map((v, i) => `<td class="muted"${i === h ? ' style="background:#dfe9f5"' : ''}>${v}</td>`).join('')}<td></td></tr>`;
       ctx.names.forEach((n, p) => {
         let sum = 0;
@@ -458,9 +460,9 @@ function captainKarte(m){
       g += '</table></div>';
       box.insertAdjacentHTML('beforeend', g);
       // Lochauswahl
-      box.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0">${[...Array(18)].map((_, i) => `<button class="btn${i === h ? '' : ' r'}" style="${i === h ? '' : 'background:#fff;color:#1b3a57;border:1px solid #b6c0c5'}" onclick="capGo('${m.id}',${i})">${i + 1}<br><small>SI ${f.si[i]}</small></button>`).join('')}</div>`);
+      box.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0">${[...Array(18)].map((_, i) => `<button class="btn${i === h ? '' : ' r'}" style="${i === h ? '' : 'background:#fff;color:#1b3a57;border:1px solid #b6c0c5'}" onclick="capGo('${m.id}',${i})">${i + 1}<br><small>Par ${Array.isArray(f.hp) ? f.hp[i] : '–'} · SI ${f.si[i]}</small></button>`).join('')}</div>`);
       // Loch-Karte mit Eingabe je Spieler
-      let c = `<div class="card" style="margin:0 0 10px"><h4>Loch ${h + 1} · Stroke Index ${f.si[h]}</h4>`;
+      let c = `<div class="card" style="margin:0 0 10px"><h4>Loch ${h + 1} · Par ${Array.isArray(f.hp) ? f.hp[h] : '–'} · Stroke Index ${f.si[h]}</h4>`;
       ctx.names.forEach((n, p) => {
         const v = S[h][p]; const st = strokes(ctx.ph[p], h, f);
         c += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #e0e6ea">
@@ -668,10 +670,17 @@ let ANL_OPEN = null;
 function anlOffen(f){
   const o = [];
   if (f.par === 72 && f.cr === 72 && f.slope === 113) o.push('Par/CR/Slope (Platzhalter)');
+  if (!Array.isArray(f.hp) || f.hp.length !== 18) o.push('Par pro Loch');
   if (!f.si || f.si.length !== 18 || f.si.every((v, i) => v === i + 1)) o.push('Stroke Index (Platzhalter)');
   const r = f.rot || {};
   if (![r.par, r.cr, r.slope].every(v => typeof v === 'number' && !isNaN(v))) o.push('Rot-Werte (Par/CR/Slope)');
   return o;
+}
+// Par pro Loch: 18 Zahlen; der Gesamtpar wird daraus berechnet
+function fhp(id, v){
+  const a = v.split(/[,; ]+/).map(Number).filter(x => x > 0);
+  if (a.length !== 18 || a.some(x => x < 3 || x > 6)){ alert('Par pro Loch: 18 Zahlen von 3 bis 6 eingeben.'); return; }
+  const f = fac(id); f.hp = a; f.par = a.reduce((s, x) => s + x, 0); f.geprueft = false; save(); render();
 }
 // Rot-Wert für Anzeige im Eingabefeld (leer, solange nicht eingetragen)
 function rotWert(f, k){ return (f.rot && f.rot[k] != null && !isNaN(f.rot[k])) ? f.rot[k] : ''; }
@@ -696,6 +705,9 @@ function anlDetail(){
   <p><label><input type="checkbox" ${f.geprueft ? 'checked' : ''} ${o.length ? 'disabled' : ''} onchange="setGeprueft('${f.id}', this.checked)"> Alle Werte gegen die Scorekarte geprüft</label>${o.length ? ' <span class="muted">(erst möglich, wenn nichts mehr offen ist)</span>' : ''}</p>
   <div style="overflow-x:auto"><table><tr><th>Loch</th>${[...Array(18)].map((_, h) => `<th>${h + 1}</th>`).join('')}</tr>
   <tr><th>Stroke Index</th>${f.si.map(v => `<td>${v}</td>`).join('')}</tr></table></div>
+  <div style="overflow-x:auto"><table><tr><th>Loch</th>${[...Array(18)].map((_, h) => `<th>${h + 1}</th>`).join('')}</tr>
+  <tr><th>Par</th>${[...Array(18)].map((_, h) => `<td>${Array.isArray(f.hp) ? f.hp[h] : '–'}</td>`).join('')}</tr></table></div>
+  <p><label>Par pro Loch 1–18 (18 Zahlen von 3 bis 6, mit Komma getrennt): <input value="${Array.isArray(f.hp) ? f.hp.join(',') : ''}" style="width:340px" onchange="fhp('${f.id}',this.value)"></label></p>
   <p><label>Stroke Index Loch 1–18 (18 Zahlen von 1 bis 18, mit Komma getrennt): <input value="${f.si.join(',')}" style="width:340px" onchange="fsi('${f.id}',this.value)"></label></p>
   <p><button class="btn" onclick="closeAnl()">Schließen</button></p></div>`;
 }
@@ -731,6 +743,10 @@ function impAnl(file){
         const vals = { fid: c.forematId, tees: c.tees || [], tee: ti, cr: t.cr ?? 72, slope: t.slope ?? 113, par: t.par ?? c.par ?? (sumPar || 72),
           note: full ? '' : `${nHoles} Loch, unvollständig` };
         if (full) vals.si = si.map(Number);
+        // Par pro Loch aus der FOREMAT-Datei; Gesamtpar wird daraus berechnet
+        if (holeList && holeList.length === 18 && holeList.every(h => Number.isFinite(+h.par) && +h.par > 0)){
+          vals.hp = holeList.map(h => +h.par); vals.par = vals.hp.reduce((s, x) => s + x, 0);
+        }
         if (f){ Object.assign(f, vals); upd++; }
         else { D.facilities.push({id: 'f' + uid(), name: c.name, si: [...Array(18)].map((_, k) => k + 1), ...vals}); add++; }
       }
