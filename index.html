@@ -475,6 +475,26 @@ function capMatch(m, ctx, S, done){
   else { const last = per[played - 1]; text = `Stand nach Loch ${played}: ${last === 0 ? 'AS' : (last > 0 ? hn : an) + ' ' + lab(last)}`; }
   return {per, text, res, lab, hn, an};
 }
+// Matchbalken: Heimteam links, Gastteam rechts; Mitte = Stand, Pfeil zeigt zur führenden Seite
+function capBar(MS){
+  const vals = MS.per.filter(x => x != null), played = vals.length;
+  const fin = !!MS.res;
+  const up = fin ? (MS.res.leader === MS.hn ? 1 : MS.res.leader === MS.an ? -1 : 0) : (played ? Math.sign(vals[played - 1]) : 0);
+  const win = 'background:#e3edf7;color:#1a1a1a;border-left:6px solid #1565c0';
+  const lose = 'background:#c62828;color:#fff';
+  const neutral = 'background:#eceff1;color:#1a1a1a';
+  const sideL = up > 0 ? win : up < 0 ? lose : neutral;
+  const sideR = up < 0 ? win : up > 0 ? lose : neutral;
+  const mid = fin ? (MS.res.leader ? MS.res.text : 'geteilt') : (played ? MS.lab(vals[played - 1]) : '–');
+  const arrow = up > 0 ? ' ‹' : up < 0 ? ' ›' : '';
+  const sub = fin ? 'beendet' : played === 0 ? 'noch nicht gestartet' : `nach Loch ${played} von 18`;
+  const box = (st, name) => `<div style="${st};flex:1;padding:12px 14px;border-radius:4px;font-weight:bold;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</div>`;
+  return `<div style="margin:10px 0"><div style="display:flex;align-items:stretch;gap:6px">
+      ${box(sideL, MS.hn)}
+      <div style="background:#c62828;color:#fff;font-weight:bold;font-size:18px;padding:12px 10px;border-radius:4px;min-width:84px;text-align:center;display:flex;align-items:center;justify-content:center">${mid}${arrow}</div>
+      <div style="${sideR};flex:1;padding:12px 14px;border-radius:4px;font-weight:bold;font-size:16px;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(MS.an)}</div>
+    </div><div class="muted" style="text-align:center;margin-top:4px">${sub}</div></div>`;
+}
 // Nur-Lese-Scorekarte für den Gast-Captain: alle gespeicherten Scores, Matchstand und Endergebnis
 function capRoGrid(m, ctx){
   const f = ctx.f, S = [...Array(18)].map((_, i) => ((m.scores || [])[i] || [null, null, null, null]).slice(0, 4));
@@ -503,6 +523,14 @@ function captainKarte(m){
   box.appendChild(mk('div', 'paarung', teamName(m.home_team) + ' – ' + teamName(m.away_team)));
   box.appendChild(mk('div', 'muted', m.rolle === 'heim' ? 'Heimspiel: Scores trägt euer Captain ein' : 'Auswärtsspiel: Ergebnis des Gegners bestätigen'));
   box.appendChild(mk('div', 'muted', 'Status: ' + statusText(m.status)));
+  { // Fortlaufende Ergebnisanzeige (Matchbalken) wie in FOREMAT
+    const ctx0 = capCtx(m);
+    if (ctx0.f){
+      const S0 = (window.capS && window.capS[m.id]) || [...Array(18)].map((_, i) => ((m.scores || [])[i] || [null, null, null, null]).slice(0, 4));
+      const MS0 = capMatch(m, ctx0, S0, m.darf_eintragen ? ((window.capDone || {})[m.id] || new Set()) : undefined);
+      box.insertAdjacentHTML('beforeend', capBar(MS0));
+    }
+  }
   if (m.darf_eintragen){
     const ctx = capCtx(m);
     if (!ctx.f){
