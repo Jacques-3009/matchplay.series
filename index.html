@@ -117,7 +117,13 @@ function deduction(p){
 // Schritt 1 (Deckel 36 nach oben, kein Deckel nach unten) und Schritt 2 (nach dem Deckel)
 function effIndex(p){ return Math.min(p.hcp, 36) - deduction(p); }
 // Schritt 3: Spielvorgabe für den Abschlag
-function courseHcp(p, f){ return rnd(effIndex(p) * f.slope / 113 + (f.cr - f.par)); }
+// Abschlag: Herren spielen von Gelb, Damen von Rot. Fehlen Rot-Werte, gelten vorläufig die Gelb-Werte (Anlage zeigt „Noch offen“).
+function teeVals(p, f){
+  const r = f.rot;
+  if (p.tee === 'rot' && r && [r.par, r.cr, r.slope].every(v => typeof v === 'number' && !isNaN(v))) return r;
+  return {par: f.par, cr: f.cr, slope: f.slope};
+}
+function courseHcp(p, f){ const t = teeVals(p, f); return rnd(effIndex(p) * t.slope / 113 + (t.cr - t.par)); }
 // Schritt 4: 90 % der Spielvorgabe, kaufmännisch gerundet
 function playHcp(p, f){ return rnd(0.9 * courseHcp(p, f)); }
 // Schritt 4: Der beste Spieler des Matches spielt von 0, die anderen bekommen die Differenz
@@ -597,7 +603,7 @@ function vAnl(){
   <p class="muted">Werte bitte aus den offiziellen Scorekarten übernehmen. Die Vorgaben sind Platzhalter (Par 72, CR 72, Slope 113, Index 1–18).</p>
   <p>Aus FOREMAT: Datei <b>anlagen-export.json</b> (erzeugt mit <code>export_foremat.py</code>) hier laden: <input type="file" accept=".json" onchange="impAnl(this.files[0])"></p>
   ${ANL_OPEN ? anlDetail() : ''}
-  <table><tr><th>Anlage</th><th>Par</th><th>CR</th><th>Slope</th><th>Stroke Index Loch 1–18 (kommagetrennt)</th></tr>
+  <table><tr><th>Anlage</th><th>Par Gelb</th><th>CR Gelb</th><th>Slope Gelb</th><th>Stroke Index Loch 1–18 (kommagetrennt)</th></tr>
   ${D.facilities.map(f => `<tr><td>${esc(f.name)}${anlOffen(f).length ? ` <b style="color:#9b2c2c">Noch offen: ${esc(anlOffen(f).join(', '))}</b>` : ''}<br>PLZ <input class="s" style="width:80px" value="${esc(f.plz || '')}" onchange="fplz('${f.id}',this.value)">${f.tees && f.tees.length ? `<br><select onchange="setTee('${f.id}',this.value)">${f.tees.map((t,i) => `<option value="${i}" ${i===f.tee?'selected':''}>${esc(t.name)} ${esc(t.gender)} · CR ${t.cr} / Slope ${t.slope}</option>`).join('')}</select>` : ''}<br><button class="btn" onclick="openAnl('${f.id}')">Prüfen</button> <button class="btn r" onclick="delFac('${f.id}')">Anlage löschen</button></td>
     <td><input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></td>
     <td><input class="s" type="number" step="0.1" value="${f.cr}" onchange="fu('${f.id}','cr',this.value)"></td>
@@ -612,19 +618,27 @@ function anlOffen(f){
   const o = [];
   if (f.par === 72 && f.cr === 72 && f.slope === 113) o.push('Par/CR/Slope (Platzhalter)');
   if (!f.si || f.si.length !== 18 || f.si.every((v, i) => v === i + 1)) o.push('Stroke Index (Platzhalter)');
+  const r = f.rot || {};
+  if (![r.par, r.cr, r.slope].every(v => typeof v === 'number' && !isNaN(v))) o.push('Rot-Werte (Par/CR/Slope)');
   return o;
 }
+// Rot-Abschlag (Damen): Par, CR, Slope; leer lassen, solange nicht bekannt
+function frot(id, k, v){ const f = fac(id); f.rot = f.rot || {}; f.rot[k] = v === '' ? null : num(v); save(); render(); }
 function openAnl(id){ ANL_OPEN = id; render(); }
 function closeAnl(){ ANL_OPEN = null; render(); }
 function anlDetail(){
   const f = fac(ANL_OPEN); if (!f) return '';
   const o = anlOffen(f);
   const tee = f.tees && f.tees.length ? ` · Abschlag: ${esc(f.tees[f.tee]?.name || '')}` : '';
+  const rv = k => (f.rot && f.rot[k] != null && !isNaN(f.rot[k])) ? f.rot[k] : '';
   return `<div class="card" style="margin:10px 0"><h3>Anlage prüfen: ${esc(f.name)}</h3>
   <p>${o.length ? `<b style="color:#9b2c2c">Noch offen: ${esc(o.join(', '))}</b>` : 'Alle Werte sind gesetzt. Bitte mit der offiziellen Scorekarte vergleichen.'}</p>
-  <p><label>Par <input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></label>
+  <p><b>Gelb (Herren):</b> <label>Par <input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></label>
   <label>CR <input class="s" type="number" step="0.1" value="${f.cr}" onchange="fu('${f.id}','cr',this.value)"></label>
   <label>Slope <input class="s" type="number" value="${f.slope}" onchange="fu('${f.id}','slope',this.value)"></label></p>
+  <p><b>Rot (Damen):</b> <label>Par <input class="s" type="number" value="${rv('par')}" onchange="frot('${f.id}','par',this.value)"></label>
+  <label>CR <input class="s" type="number" step="0.1" value="${rv('cr')}" onchange="frot('${f.id}','cr',this.value)"></label>
+  <label>Slope <input class="s" type="number" value="${rv('slope')}" onchange="frot('${f.id}','slope',this.value)"></label></p>
   <p class="muted">${tee ? tee.replace(' · ', '') : ''}</p>
   <div style="overflow-x:auto"><table><tr><th>Loch</th>${[...Array(18)].map((_, h) => `<th>${h + 1}</th>`).join('')}</tr>
   <tr><th>Stroke Index</th>${f.si.map(v => `<td>${v}</td>`).join('')}</tr></table></div>
@@ -695,35 +709,38 @@ function migratePlayers(){
   D.players.forEach(p => {
     if (p.nn === undefined) Object.assign(p, splitName(p.name));
     p.name = pname(p.vn, p.nn);
+    if (!p.tee) p.tee = 'gelb';
   });
   sortP();
 }
 function vSp(){
   return `<div class="card"><h3>Spieler</h3>
   <p class="muted">Nachname, Vorname, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
-  <input id="pnn" placeholder="Nachname"> <input id="pvn" placeholder="Vorname"> <input id="ph" class="s" placeholder="HCP"> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
+  <input id="pnn" placeholder="Nachname"> <input id="pvn" placeholder="Vorname"> <input id="ph" class="s" placeholder="HCP">
+  <select id="pt"><option value="gelb">Abschlag Gelb (Herren)</option><option value="rot">Abschlag Rot (Damen)</option></select> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
   <select id="pf">${D.facilities.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
   <button class="btn" onclick="addP()">Hinzufügen</button>
-  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Nachname;Vorname;HCP;Anlage)</summary>
+  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Nachname;Vorname;HCP;Anlage;Gelb oder Rot)</summary>
   <textarea id="pbulk" rows="6" style="width:100%"></textarea>
   <p><button class="btn" onclick="bulkP()">Importieren</button></p></details></div>
-  <div class="card"><table><tr><th>Name</th><th>HCP-Index</th><th>Runden 12 / 24 Mon.</th><th>Index nach Deckel/Abzug</th><th>Heimatanlage</th><th></th></tr>
-  ${D.players.map(p => { const f = fac(p.facId); return `<tr><td>${esc(p.name)}</td><td>${p.hcp}</td><td>${p.r12||0} / ${p.r24||0}</td><td>${effIndex(p)}</td><td>${esc(f?.name||'')}</td><td><button class="btn r" onclick="delP('${p.id}')">Entfernen</button></td></tr>`; }).join('')}
+  <div class="card"><table><tr><th>Name</th><th>Abschlag</th><th>HCP-Index</th><th>Runden 12 / 24 Mon.</th><th>Index nach Deckel/Abzug</th><th>Heimatanlage</th><th></th></tr>
+  ${D.players.map(p => { const f = fac(p.facId); return `<tr><td>${esc(p.name)}</td><td>${p.tee === 'rot' ? 'Rot' : 'Gelb'}</td><td>${p.hcp}</td><td>${p.r12||0} / ${p.r24||0}</td><td>${effIndex(p)}</td><td>${esc(f?.name||'')}</td><td><button class="btn r" onclick="delP('${p.id}')">Entfernen</button></td></tr>`; }).join('')}
   </table><p class="muted">${D.players.length} Spieler</p></div>`;
 }
 function addP(){
   const vn = $('#pvn').value.trim(), nn = $('#pnn').value.trim();
   if (!nn){ alert('Bitte den Nachnamen eintragen.'); return; }
-  D.players.push({id:uid(), vn, nn, name: pname(vn, nn), hcp:num($('#ph').value)||0, r12:+$('#pr12').value||0, r24:+$('#pr24').value||0, facId:$('#pf').value});
+  D.players.push({id:uid(), vn, nn, name: pname(vn, nn), tee: $('#pt').value === 'rot' ? 'rot' : 'gelb', hcp:num($('#ph').value)||0, r12:+$('#pr12').value||0, r24:+$('#pr24').value||0, facId:$('#pf').value});
   sortP(); save(); render();
 }
 function bulkP(){
   const lines = $('#pbulk').value.split('\n').map(l => l.trim()).filter(Boolean);
   for (const line of lines){
-    const [nn, vn, hcp, anl] = line.split(';').map(s => s?.trim());
+    const [nn, vn, hcp, anl, abs] = line.split(';').map(s => s?.trim());
     if (!nn) continue;
     const f = D.facilities.find(x => anl && x.name.toLowerCase().includes(anl.toLowerCase())) || D.facilities[0];
-    D.players.push({id:uid(), vn: vn || '', nn, name: pname(vn, nn), hcp:num(hcp)||0, facId:f.id});
+    const tee = /^r/i.test(abs || '') ? 'rot' : 'gelb';
+    D.players.push({id:uid(), vn: vn || '', nn, name: pname(vn, nn), tee, hcp:num(hcp)||0, facId:f.id});
   }
   sortP(); save(); render();
 }
