@@ -384,8 +384,7 @@ const statusText = s => s === 'bestaetigt' ? 'bestätigt' : s === 'eingetragen' 
 
 /* ---------- Mein Team (Captain) ---------- */
 function vMein(){
-  return `<div class="card"><h3>Mein Team</h3>
-  <div id="meinPdf" style="float:right;text-align:right;margin:0 0 8px 12px"></div>
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:4px 0 8px">Mein Team</h3><div id="meinPdf" style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px"></div></div>
   <p class="muted">Als Captain trägst du die Scores deiner Heimspiele ein und bestätigst die Ergebnisse deiner Gegner. Ein Ergebnis zählt erst nach Bestätigung durch den Gegner-Captain.</p>
   <div id="meinBox"><p class="muted">Lade …</p></div>
   <p style="margin-top:14px"><button class="btn r" onclick="capLogout()">Captain-Zugang auf diesem Gerät entfernen</button></p></div>`;
@@ -415,7 +414,7 @@ async function loadMein(){
     pdfBox.textContent = '';
     liste.filter(m => m.status === 'bestaetigt').forEach(m => {
       const b = mk('button', 'btn', 'Scorekarte als PDF: ' + teamName(m.home_team) + ' – ' + teamName(m.away_team));
-      b.style.cssText = 'display:block;margin:0 0 6px auto;font-size:13px;padding:6px 10px';
+      b.style.cssText = 'font-size:13px;padding:6px 10px';
       b.onclick = () => capPdf(m);
       pdfBox.appendChild(b);
     });
