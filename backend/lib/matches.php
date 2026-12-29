@@ -28,10 +28,10 @@ function captain_auth(PDO $pdo): array {
     return $c;
 }
 
-// Scores prüfen: 18 Löcher, je bis zu 4 Brutto-Schläge (1–20) oder null
+// Scores prüfen: 18 Löcher (36 mit Stechen), je bis zu 4 Brutto-Schläge (1–20) oder null
 function clean_scores($raw): array {
-    if (!is_array($raw) || count($raw) !== 18) {
-        fail('Scores: 18 Löcher erwartet');
+    if (!is_array($raw) || !in_array(count($raw), [18, 36], true)) {
+        fail('Scores: 18 Löcher (36 mit Stechen) erwartet');
     }
     $out = [];
     foreach ($raw as $h => $hole) {

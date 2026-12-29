@@ -87,10 +87,12 @@ function load(){
   catch(e){ return defaults(); }
 }
 let D = load();
-function save(){
+function saveLocal(){
   try { localStorage.setItem(KEY, JSON.stringify(D)); }
   catch (e){ alert('Browser-Speicher voll. Bitte Fotos entfernen oder die Sicherung exportieren.'); }
 }
+// Speichern: lokal sofort, beim Admin zusätzlich auf den Server (Schritt 4)
+function save(){ saveLocal(); pushSetup(); }
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -219,38 +221,323 @@ function mstate(m){
 
 function go(t){ D.tab = t; D.open = null; save(); render(); }
 
-/* ---------- Rollen: Spieler (Ansicht) und Admin (mit PIN) ---------- */
-// Hinweis: Ohne Server ist der PIN nur eine Sperre im Browser, kein echter Schutz.
-const ADMIN_PIN = '30091967';
+/* ---------- Rollen und Server-Anbindung (Schritt 4) ----------
+   Admin: Anmeldung mit E-Mail und Passwort am Server (Sitzung).
+   Captain: persönlicher Link mit Token; das Gerät merkt sich ihn. Ohne Server gibt es keine Rechte. */
+const API = 'backend/api.php';
+const CAP_KEY = 'gaCaptainToken';
 const PLAYER_TABS = ['tabelle','plan','regeln','finale','impressum','datenschutz'];
+const LEGAL_PAGES = ['impressum','datenschutz','nutzung','login'];
+const SETUP_KEYS = ['facilities','players','teams','groups','zeitraum','kalk','pct','fin'];
+const SRV = {admin: false};
+var pushT = null, syncQ = Promise.resolve();
+
+function captainActive(){ return !!localStorage.getItem(CAP_KEY); }
 function visibleTabs(){
-  if (D.role === 'admin') return TABS;
-  return TABS.filter(([k]) => PLAYER_TABS.includes(k));
+  if (D.role === 'admin') return captainActive() ? [...TABS, ['mein','Mein Team']] : TABS;
+  const base = TABS.filter(([k]) => PLAYER_TABS.includes(k));
+  return captainActive() ? [['mein','Mein Team'], ...base] : base;
 }
-// Seiten, die nur über Links (Fußzeile) erreichbar sind und nicht im Menü stehen
-const LEGAL_PAGES = ['impressum','datenschutz','nutzung'];
 function tabOk(k){ return visibleTabs().some(([t]) => t === k) || LEGAL_PAGES.includes(k); }
+
+// Eine Anfrage an die Schnittstelle; Fehler kommen als Exception mit Status
+async function apiReq(r, o = {}){
+  const q = API + '?r=' + r + (o.id ? '&id=' + encodeURIComponent(o.id) : '');
+  const h = {};
+  if (o.body) h['Content-Type'] = 'application/json';
+  const t = o.captain ? localStorage.getItem(CAP_KEY) : null;
+  if (t){ h['Authorization'] = 'Bearer ' + t; h['X-Captain-Token'] = t; }
+  const res = await fetch(q, {method: o.method || 'GET', headers: h, cache: 'no-store',
+    body: o.body ? JSON.stringify(o.body) : undefined});
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok){ const e = new Error(j.error || ('Fehler ' + res.status)); e.status = res.status; throw e; }
+  return j;
+}
+// Schreibvorgänge nacheinander, damit Spiele immer vor ihren Scores auf dem Server stehen
+function queue(fn){ syncQ = syncQ.then(fn).catch(e => console.warn(e)); return syncQ; }
+
+function setupData(){
+  const out = {};
+  SETUP_KEYS.forEach(k => out[k] = D[k]);
+  out.matches = D.matches.map(m => ({id: m.id, group: m.group, a: m.a, b: m.b, fac: m.fac, home: m.home,
+    lineup: m.lineup, fixed: m.fixed, slots: m.slots}));
+  return out;
+}
+function applySetup(s){
+  SETUP_KEYS.forEach(k => { if (k in s) D[k] = s[k]; });
+  if (Array.isArray(s.matches)){
+    const lokal = Object.fromEntries(D.matches.map(m => [m.id, m]));
+    // Lokale Fotos und Meldungen bleiben am Gerät erhalten
+    D.matches = s.matches.map(sm => Object.assign({cards: (lokal[sm.id] || {}).cards, report: (lokal[sm.id] || {}).report}, sm));
+  }
+  saveLocal();
+}
+async function syncMatchesNow(){
+  const list = D.matches.map(m => ({id: m.id, group_id: m.group || '', home_team: m.home || m.a,
+    away_team: (m.home || m.a) === m.a ? m.b : m.a, facility_id: m.fac || ''}));
+  await apiReq('matches', {method: 'PUT', body: {matches: list}});
+}
+async function pushSetupNow(){
+  await apiReq('setup', {method: 'PUT', body: {data: setupData()}});
+  await syncMatchesNow();
+}
+function pushSetup(){
+  if (!SRV.admin) return;
+  clearTimeout(pushT);
+  pushT = setTimeout(() => queue(pushSetupNow), 800);
+}
+// App: [A1,A2,B1,B2] nach Team a/b. Server: [Heim1,Heim2,Gast1,Gast2]. Stechen (Löcher 19–36) nur wenn vorhanden.
+function toServer(m, arr){
+  const extra = Object.keys(arr || {}).some(k => +k >= 18 && ((arr[k] || []).some(v => v != null)));
+  const n = extra ? 36 : 18, out = [];
+  for (let h = 0; h < n; h++){
+    const r = (arr && arr[h]) || [null, null, null, null];
+    out.push(m.home === m.a ? [r[0], r[1], r[2], r[3]] : [r[2], r[3], r[0], r[1]]);
+  }
+  return out;
+}
+function fromServer(m, list){
+  const obj = {};
+  (list || []).forEach((row, h) => {
+    const r = row || [];
+    const v = [0, 1, 2, 3].map(i => r[i] ?? null);
+    obj[h] = m.home === m.a ? v : [v[2], v[3], v[0], v[1]];
+  });
+  return obj;
+}
+async function pushScore(mid){
+  const m = D.matches.find(x => x.id === mid);
+  if (!m || !SRV.admin) return;
+  await syncMatchesNow();
+  await apiReq('match_scores', {method: 'PUT', id: mid, body: {scores: toServer(m, D.scores[mid])}});
+}
+async function pullSetup(){
+  const r = await apiReq('setup');
+  if (r.data) applySetup(r.data);
+  else if (SRV.admin) await pushSetupNow(); // erster Start: lokaler Stand wird Server-Stand
+}
+async function pullScores(){
+  // Admin sieht alle Spiele; alle anderen nur eingetragene und bestätigte (Live)
+  const r = await apiReq(SRV.admin ? 'matches' : 'live');
+  D.mstatus = D.mstatus || {};
+  (r.matches || []).forEach(sm => {
+    const m = D.matches.find(x => x.id === sm.id); if (!m) return;
+    D.mstatus[m.id] = {status: sm.status, entered_at: sm.entered_at, confirmed_at: sm.confirmed_at};
+    if (sm.scores) D.scores[m.id] = fromServer(m, sm.scores);
+  });
+  saveLocal();
+}
+// Tabelle und Finale zählen nur bestätigte Spiele
+function confirmedM(m){ return !!(D.mstatus && D.mstatus[m.id] && D.mstatus[m.id].status === 'bestaetigt'); }
+
 function setRole(r){
   if (r === 'admin'){
-    const p = prompt('Admin-PIN eingeben:');
-    if (p === null) return;
-    if (p !== ADMIN_PIN){ alert('Falscher PIN.'); return; }
+    if (!SRV.admin){ go('login'); return; }
+    D.role = 'admin';
+  } else {
+    D.role = 'spieler';
+    if (SRV.admin){ SRV.admin = false; apiReq('logout').catch(() => {}); }
   }
-  D.role = r;
   if (!tabOk(D.tab)) D.tab = 'tabelle';
   D.open = null; save(); render();
 }
 
+function vLogin(){
+  return `<div class="card"><h3>Admin-Anmeldung</h3>
+  <p class="muted">Der Admin meldet sich mit E-Mail und Passwort an. Ohne Anmeldung ist nur die Spieleransicht möglich.</p>
+  <p><input id="lmail" type="email" placeholder="E-Mail" autocomplete="username" style="width:260px"></p>
+  <p><input id="lpw" type="password" placeholder="Passwort" autocomplete="current-password" style="width:260px"></p>
+  <p><button class="btn" onclick="doLogin()">Anmelden</button> <span id="lerr" style="color:#9b2c2c"></span></p></div>`;
+}
+async function doLogin(){
+  try {
+    await apiReq('login', {method: 'POST', body: {email: $('#lmail').value, password: $('#lpw').value}});
+    SRV.admin = true; D.role = 'admin'; D.tab = 'teams'; D.open = null;
+    await pullSetup(); await pullScores();
+    saveLocal(); render();
+  } catch (e){ $('#lerr').textContent = e.message; }
+}
+
+// Kleine DOM-Helfer: Texte immer als Text, nie als HTML
+function mk(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null && text !== '') e.textContent = String(text);
+  return e;
+}
+const teamName = id => (tm(id) && tm(id).name) || id;
+const statusText = s => s === 'bestaetigt' ? 'bestätigt' : s === 'eingetragen' ? 'eingetragen, wartet auf Bestätigung' : 'noch nicht eingetragen';
+
+/* ---------- Mein Team (Captain) ---------- */
+function vMein(){
+  return `<div class="card"><h3>Mein Team</h3>
+  <p class="muted">Als Captain trägst du die Scores deiner Heimspiele ein und bestätigst die Ergebnisse deiner Gegner. Ein Ergebnis zählt erst nach Bestätigung durch den Gegner-Captain.</p>
+  <div id="meinBox"><p class="muted">Lade …</p></div>
+  <p style="margin-top:14px"><button class="btn r" onclick="capLogout()">Captain-Zugang auf diesem Gerät entfernen</button></p></div>`;
+}
+function capLogout(){
+  if (!confirm('Captain-Zugang auf diesem Gerät entfernen?')) return;
+  localStorage.removeItem(CAP_KEY); D.tab = 'tabelle'; save(); render();
+}
+async function loadMein(){
+  const box = $('#meinBox'); if (!box) return;
+  let liste = [];
+  try { liste = (await apiReq('captain_matches', {captain: true})).matches || []; }
+  catch (e){
+    box.textContent = '';
+    box.appendChild(mk('p', 'muted', 'Der Captain-Zugang ist ungültig oder gesperrt. Bitte den Link vom Admin erneut öffnen.'));
+    return;
+  }
+  box.textContent = '';
+  if (!liste.length){ box.appendChild(mk('p', 'muted', 'Für dein Team sind noch keine Spiele angelegt.')); return; }
+  liste.forEach(m => box.appendChild(captainKarte(m)));
+}
+function captainKarte(m){
+  const box = mk('div', 'spiel');
+  box.appendChild(mk('div', 'paarung', teamName(m.home_team) + ' – ' + teamName(m.away_team)));
+  box.appendChild(mk('div', 'muted', m.rolle === 'heim' ? 'Heimspiel: Scores trägt euer Captain ein' : 'Auswärtsspiel: Ergebnis des Gegners bestätigen'));
+  box.appendChild(mk('div', 'muted', 'Status: ' + statusText(m.status)));
+  if (m.darf_eintragen){
+    const sc = m.scores || [];
+    const tbl = mk('table');
+    const head = mk('tr');
+    ['Loch','Heim 1','Heim 2','Gast 1','Gast 2'].forEach(t => head.appendChild(mk('th', '', t)));
+    tbl.appendChild(head);
+    for (let h = 0; h < 18; h++){
+      const r = sc[h] || [];
+      const tr = mk('tr'); tr.appendChild(mk('td', '', h + 1));
+      for (let i = 0; i < 4; i++){
+        const td = mk('td'), inp = mk('input', 's');
+        inp.type = 'number'; inp.min = '1'; inp.max = '20';
+        inp.value = r[i] ?? ''; inp.id = 'cs_' + m.id + '_' + h + '_' + i;
+        td.appendChild(inp); tr.appendChild(td);
+      }
+      tbl.appendChild(tr);
+    }
+    box.appendChild(tbl);
+    const b = mk('button', 'btn', 'Scores speichern');
+    b.onclick = () => capSave(m);
+    box.appendChild(b);
+  }
+  if (m.darf_bestaetigen){
+    const b = mk('button', 'btn', 'Ergebnis bestätigen');
+    b.onclick = () => capConfirm(m);
+    box.appendChild(b);
+  }
+  return box;
+}
+async function capSave(m){
+  const sc = m.scores || [], n = Math.max(18, sc.length), out = [];
+  for (let h = 0; h < n; h++){
+    if (h >= 18){ out.push(sc[h] || [null, null, null, null]); continue; } // Stechen bleibt unverändert
+    const row = [];
+    for (let i = 0; i < 4; i++){
+      const v = $('#cs_' + m.id + '_' + h + '_' + i).value;
+      row.push(v === '' ? null : Math.round(Number(v)));
+    }
+    out.push(row);
+  }
+  try {
+    await apiReq('match_scores', {method: 'PUT', id: m.id, body: {scores: out}, captain: true});
+    alert('Scores gespeichert. Das Ergebnis gilt, sobald der Gegner-Captain es bestätigt.');
+    loadMein();
+  } catch (e){ alert('Speichern fehlgeschlagen: ' + e.message); }
+}
+async function capConfirm(m){
+  if (!confirm('Ergebnis bestätigen? Danach zählt es für die Tabelle.')) return;
+  try {
+    await apiReq('match_confirm', {method: 'POST', id: m.id, captain: true});
+    alert('Bestätigt.');
+    loadMein();
+  } catch (e){ alert('Bestätigung fehlgeschlagen: ' + e.message); }
+}
+
+/* ---------- Captain-Zugänge (Admin, im Bereich Teams) ---------- */
+async function loadCaptains(){
+  const box = $('#capBox'); if (!box) return;
+  box.textContent = '';
+  const card = mk('div', 'card');
+  card.appendChild(mk('h3', '', 'Captain-Zugänge'));
+  card.appendChild(mk('p', 'muted', 'Jedes Team braucht einen Captain. Der Link ist der Zugang und wird nur einmal angezeigt. Mit „Sperren“ wird ein Zugang ungültig.'));
+  let liste = [];
+  try { liste = (await apiReq('captains')).captains || []; }
+  catch (e){ card.appendChild(mk('p', '', 'Nicht angemeldet.')); box.appendChild(card); return; }
+  const tbl = mk('table');
+  const head = mk('tr');
+  ['Team','Captain','Status',''].forEach(t => head.appendChild(mk('th', '', t)));
+  tbl.appendChild(head);
+  liste.forEach(c => {
+    const tr = mk('tr');
+    tr.appendChild(mk('td', '', teamName(c.team_id)));
+    tr.appendChild(mk('td', '', c.name || '–'));
+    tr.appendChild(mk('td', '', c.active ? 'aktiv' : 'gesperrt'));
+    const td = mk('td');
+    if (c.active){ const b = mk('button', 'btn r', 'Sperren'); b.onclick = () => revokeCap(c.id); td.appendChild(b); }
+    tr.appendChild(td); tbl.appendChild(tr);
+  });
+  card.appendChild(tbl);
+  const sel = mk('select'); sel.id = 'capTeam';
+  D.teams.forEach(t => { const o = mk('option', '', t.name); o.value = t.id; sel.appendChild(o); });
+  const nameIn = mk('input'); nameIn.id = 'capName'; nameIn.placeholder = 'Name des Captains';
+  const go2 = mk('button', 'btn', 'Captain-Link erzeugen'); go2.onclick = newCap;
+  const p = mk('p'); p.appendChild(sel); p.appendChild(document.createTextNode(' ')); p.appendChild(nameIn); p.appendChild(document.createTextNode(' ')); p.appendChild(go2);
+  card.appendChild(p);
+  const out = mk('div'); out.id = 'capOut'; card.appendChild(out);
+  box.appendChild(card);
+}
+async function newCap(){
+  const team = $('#capTeam').value, name = $('#capName').value.trim();
+  if (!team){ alert('Bitte ein Team wählen.'); return; }
+  try {
+    const r = await apiReq('captains', {method: 'POST', body: {team_id: team, name: name}});
+    const url = location.origin + location.pathname.replace(/[^/]*$/, '') + '#captain=' + r.token;
+    const out = $('#capOut'); out.textContent = '';
+    out.appendChild(mk('p', '', 'Link für ' + teamName(team) + ' (nur jetzt sichtbar, bitte direkt an den Captain weitergeben):'));
+    out.appendChild(mk('code', '', url));
+    loadCaptains();
+  } catch (e){ alert('Fehler: ' + e.message); }
+}
+async function revokeCap(id){
+  if (!confirm('Captain-Zugang sperren? Der Link funktioniert danach nicht mehr.')) return;
+  try { await apiReq('captain_revoke', {method: 'POST', body: {id: id}}); loadCaptains(); }
+  catch (e){ alert('Fehler: ' + e.message); }
+}
+
+// Nach jedem Neuzeichnen: Admin- und Captain-Bereiche nachladen
+function afterRender(){
+  if (D.tab === 'teams' && SRV.admin) loadCaptains();
+  if (D.tab === 'mein') loadMein();
+}
+
+// Start: Captain-Link aus der Adresse übernehmen, Anmeldung prüfen, Stand vom Server laden
+async function init(){
+  const cm = location.hash.match(/captain=([A-Za-z0-9]{64})/);
+  if (cm){ localStorage.setItem(CAP_KEY, cm[1]); history.replaceState(null, '', location.pathname + location.search); }
+  render();
+  try {
+    const me = await apiReq('me');
+    SRV.admin = !!me.admin;
+    D.role = SRV.admin ? 'admin' : (D.role === 'admin' ? 'spieler' : D.role);
+    await pullSetup();
+    await pullScores();
+  } catch (e){ console.warn('Server nicht erreichbar, es wird der lokale Stand angezeigt.', e); }
+  saveLocal();
+  render();
+  setInterval(() => {
+    if (D.role !== 'admin' && ['tabelle','plan','finale'].includes(D.tab))
+      pullScores().then(render).catch(() => {});
+  }, 30000);
+}
+
 function render(){
   autoConfirm();
-  // Auf dem eigenen Rechner (localhost) startet die App einmal in der Admin-Ansicht; im Netz bleibt es bei der Spieleransicht
-  if (!D.devInit){ D.devInit = true; D.role = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'admin' : 'spieler'; save(); }
   if (!D.role) D.role = 'spieler';
   if (!tabOk(D.tab)) D.tab = 'tabelle';
   $('#nav').innerHTML = visibleTabs().map(([k,l]) => `<button class="${D.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')
     + `<button style="background:#fff;color:#4d5c66;border:1px solid #b6c0c5" onclick="setRole('${D.role==='admin'?'spieler':'admin'}')">${D.role==='admin'?'Zur Spieleransicht':'Admin-Ansicht'}</button>`;
-  const views = {anlagen:vAnl, spieler:vSp, teams:vTeams, plan:vPlan, tabelle:vTab, finale:vFinale, regeln:vRegeln, kalk:vKalk, sicherung:vSi, impressum:vImpressum, datenschutz:vDatenschutz, nutzung:vNutzung};
+  const views = {anlagen:vAnl, spieler:vSp, teams:vTeams, plan:vPlan, tabelle:vTab, finale:vFinale, regeln:vRegeln, kalk:vKalk, sicherung:vSi, impressum:vImpressum, datenschutz:vDatenschutz, nutzung:vNutzung, login:vLogin, mein:vMein};
   $('#main').innerHTML = views[D.tab]();
+  afterRender();
   if (sessionStorage.getItem('aktMsg')){ sessionStorage.removeItem('aktMsg'); setTimeout(() => alert('Aktualisiert: Die neueste Version der App ist geladen. Deine Daten sind unverändert.'), 300); }
 }
 
@@ -368,7 +655,7 @@ function vTeams(){
     <td><button class="btn r" onclick="delT('${t.id}')">Entfernen</button></td></tr>`).join('')}
   </table><p class="muted">${D.teams.length} Teams</p>
   <h3>Gruppen</h3><p class="muted">Phase 2: 20 Teams (10 Club-Gewinner, 10 Club-Verlierer) in 7 Gruppen: 6 Gruppen mit je 3 Teams (3 Matches) und 1 Gruppe mit 2 Teams (1 Match). Aktuell: ${D.groups.length} Gruppen.</p>
-  <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}`;
+  <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}<div id="capBox"></div>`;
 }
 function addT(){
   const a = $('#t1').value, b = $('#t2').value;
@@ -437,7 +724,7 @@ function vPlan(){
 // Vergleich über alle Gruppen: Punkte, Löcher-Differenz, gewonnene Löcher, danach alphabetisch.
 // Ein Gleichstand nach allen Kriterien wird per Stechen entschieden (manuell, nicht in der App).
 function finalQual(){
-  const out = {done: D.matches.length > 0 && D.matches.every(m => mstate(m).done), winners: [], seconds: [], best: null};
+  const out = {done: D.matches.length > 0 && D.matches.every(m => mstate(m).done && confirmedM(m)), winners: [], seconds: [], best: null};
   D.groups.forEach(g => {
     const t = rankGroup(g);
     if (t[0]) out.winners.push(t[0]);
@@ -521,10 +808,13 @@ function distUI(m){
 function openM(mid){ D.open = mid; save(); render(); window.scrollTo(0, document.body.scrollHeight); }
 function closeM(){ D.open = null; save(); render(); }
 function sc(mid, h, i, v){
+  // Ergebnisse trägt nur der Captain des Heimteams ein (Bereich „Mein Team“); der Admin kann korrigieren
+  if (!SRV.admin){ alert('Ergebnisse trägt der Captain des Heimteams unter „Mein Team“ ein.'); render(); return; }
   D.scores[mid] = D.scores[mid] || {};
   const arr = D.scores[mid][h] || [null,null,null,null];
   arr[i] = v === '' ? null : Math.round(num(v));
   D.scores[mid][h] = arr; save(); render();
+  queue(() => pushScore(mid));
 }
 /* ---------- Terminfindung (Regelwerk Punkt 6) ---------- */
 function setZ(k, v){ D.zeitraum = D.zeitraum || {start:'', end:''}; D.zeitraum[k] = v; save(); render(); }
@@ -681,7 +971,7 @@ function vCard(mid){
   const rows = [...Array(18 + s.extraRows)].map((_, h) => {
     const s4 = sc0[h] || [null,null,null,null], r = s.rows[h];
     return `<tr><td>${h < 18 ? h + 1 : 'SD ' + (h - 17) + ' (Loch ' + (holeIdx(f, h) + 1) + ')'}</td><td>${f.si[holeIdx(f, h)]}</td>` +
-      [0,1,2,3].map(i => `<td><input class="s" type="number" min="1" max="15" value="${s4[i] ?? ''}" onchange="sc('${m.id}',${h},${i},this.value)"></td>`).join('') +
+      [0,1,2,3].map(i => `<td><input class="s" type="number" min="1" max="20" value="${s4[i] ?? ''}" ${SRV.admin ? '' : 'disabled'} onchange="sc('${m.id}',${h},${i},this.value)"></td>`).join('') +
       `<td>${r ? esc(r.label) : ''}</td></tr>`;
   }).join('');
   return `<div class="card"><h3>Scorekarte: ${tn(m.a)} vs ${tn(m.b)}</h3>
@@ -700,7 +990,7 @@ function vCard(mid){
 function rankGroup(g){
   const t = g.teams.map(id => ({id, pts:0, w:0, pl:0, margin:0, hw:0}));
   D.matches.filter(m => m.group === g.id).forEach(m => {
-    const s = mstate(m); if (!s.done) return;
+    const s = mstate(m); if (!s.done || !confirmedM(m)) return;
     const a = t.find(x => x.id === m.a), b = t.find(x => x.id === m.b);
     if (!a || !b) return;
     a.pl++; b.pl++;
@@ -1189,7 +1479,7 @@ function imp(f){
   r.readAsText(f);
 }
 
-render();
+init();
 
 // Service Worker nur über https oder localhost (nicht über file://)
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {

@@ -11,14 +11,15 @@ $r = $_GET['r'] ?? '';
 $m = $_SERVER['REQUEST_METHOD'];
 $pdo = db();
 
-// Wer fragt an? Admin (Sitzung) oder Captain (Token im Header)
+// Wer fragt an? Ein Captain-Token im Header gilt vorrangig (Captain-Aktion, auch wenn im selben
+// Browser eine Admin-Sitzung besteht). Ohne Token zählt die Admin-Sitzung.
 function caller(PDO $pdo, bool $erlaubeCaptain = true): array {
+    if ($erlaubeCaptain && bearer_token() !== '') {
+        return ['admin' => false, 'captain' => captain_auth($pdo)];
+    }
     session_start_secure();
     if (!empty($_SESSION['admin'])) {
         return ['admin' => true, 'captain' => null];
-    }
-    if ($erlaubeCaptain && bearer_token() !== '') {
-        return ['admin' => false, 'captain' => captain_auth($pdo)];
     }
     fail('Nicht angemeldet', 401);
     return [];
