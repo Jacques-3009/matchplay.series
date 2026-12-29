@@ -544,7 +544,48 @@ function captainKarte(m){
     b.onclick = () => capConfirm(m);
     box.appendChild(b);
   }
+  if (m.status === 'bestaetigt'){
+    const b = mk('button', 'btn', 'Scorekarte als PDF');
+    b.onclick = () => capPdf(m);
+    box.appendChild(b);
+  }
   return box;
+}
+// Scorekarte als PDF: öffnet eine druckfertige Seite, im Druckdialog „Als PDF speichern“ wählen
+function capPdf(m){
+  const ctx = capCtx(m);
+  if (!ctx.f){ alert('Die Anlage dieses Spiels ist auf diesem Gerät nicht bekannt. Bitte die Seite neu laden.'); return; }
+  const f = ctx.f, S = m.scores || [];
+  const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
+  const sum = (arr, a, b) => { const v = arr.slice(a, b).filter(x => Number.isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) : ''; };
+  const colsR = [...Array(18)].map((_, i) => i);
+  const thead = `<tr><th class="n">Spieler</th>${colsR.map(i => `<th>${i + 1}</th>${i === 8 ? '<th class="s">Out</th>' : ''}`).join('')}<th class="s">In</th></tr>`;
+  const rowOf = (label, vals, cls = '') => `<tr class="${cls}"><td class="n">${label}</td>${colsR.map(i => `<td>${vals[i] ?? ''}</td>${i === 8 ? `<td class="s">${sum(vals, 0, 9)}</td>` : ''}`).join('')}<td class="s">${sum(vals, 0, 18)}</td></tr>`;
+  const hpAll = Array.isArray(f.hp) ? f.hp : [];
+  let body = rowOf('Par', hpAll, 'meta') + rowOf('Stroke Index', f.si || [], 'meta');
+  ctx.names.forEach((n, p) => {
+    const vals = colsR.map(i => (S[i] || [])[p] ?? null);
+    body += rowOf(`${esc(n)} <span class="meta">(Vorgabe ${ctx.ph[p]}, ${ctx.tees[p] === 'rot' ? 'Rot' : 'Gelb'})</span>`, vals);
+  });
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Scorekarte</title><style>
+    @page{size:A4 landscape;margin:12mm}
+    body{font-family:Arial,sans-serif;color:#000;font-size:12px}
+    h1{font-size:18px;margin:0 0 4px} p{margin:2px 0}
+    table{border-collapse:collapse;width:100%;table-layout:fixed;margin-top:10px}
+    th,td{border:1px solid #888;text-align:center;padding:4px 2px;font-size:11px}
+    th{background:#eee} td.n,th.n{text-align:left;width:150px;white-space:normal}
+    .s{background:#f4eee0;font-weight:bold} tr.meta td{color:#444}
+    .meta{color:#444;font-size:10px}
+  </style></head><body>
+    <h1>Scorekarte · ${esc(f.name)}</h1>
+    <p><b>${esc(teamName(m.home_team))} – ${esc(teamName(m.away_team))}</b></p>
+    <p>Status: bestätigt</p>
+    <table>${thead}${body}</table>
+  </body></html>`;
+  const w = window.open('', '_blank');
+  if (!w){ alert('Das Fenster konnte nicht geöffnet werden. Bitte Pop-ups für diese Seite erlauben.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(() => w.print(), 400);
 }
 async function capSave(m){
   const sc = m.scores || [], n = Math.max(18, sc.length), out = [];
