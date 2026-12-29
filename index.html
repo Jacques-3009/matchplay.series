@@ -385,6 +385,7 @@ const statusText = s => s === 'bestaetigt' ? 'bestätigt' : s === 'eingetragen' 
 /* ---------- Mein Team (Captain) ---------- */
 function vMein(){
   return `<div class="card"><h3>Mein Team</h3>
+  <div id="meinPdf" style="float:right;text-align:right;margin:0 0 8px 12px"></div>
   <p class="muted">Als Captain trägst du die Scores deiner Heimspiele ein und bestätigst die Ergebnisse deiner Gegner. Ein Ergebnis zählt erst nach Bestätigung durch den Gegner-Captain.</p>
   <div id="meinBox"><p class="muted">Lade …</p></div>
   <p style="margin-top:14px"><button class="btn r" onclick="capLogout()">Captain-Zugang auf diesem Gerät entfernen</button></p></div>`;
@@ -408,6 +409,17 @@ async function loadMein(){
   box.textContent = '';
   if (!liste.length){ box.appendChild(mk('p', 'muted', 'Für dein Team sind noch keine Spiele angelegt.')); return; }
   liste.forEach(m => { window.capM[m.id] = m; box.appendChild(captainKarte(m)); });
+  // PDF-Buttons für bestätigte Matches oben rechts in der Zeile „Mein Team“
+  const pdfBox = $('#meinPdf');
+  if (pdfBox){
+    pdfBox.textContent = '';
+    liste.filter(m => m.status === 'bestaetigt').forEach(m => {
+      const b = mk('button', 'btn', 'Scorekarte als PDF: ' + teamName(m.home_team) + ' – ' + teamName(m.away_team));
+      b.style.cssText = 'display:block;margin:0 0 6px auto;font-size:13px;padding:6px 10px';
+      b.onclick = () => capPdf(m);
+      pdfBox.appendChild(b);
+    });
+  }
 }
 // Vorgaben und Stroke Index für ein Spiel aus dem Server-Stand (dieselbe Rechnung wie in der Admin-Ansicht)
 function capCtx(m){
@@ -633,15 +645,6 @@ function captainKarte(m){
     const b = mk('button', 'btn', 'Ergebnis bestätigen');
     b.onclick = () => capConfirm(m);
     box.appendChild(b);
-  }
-  if (m.status === 'bestaetigt'){
-    // Oben rechts in der Paarungskarte (der Text umfließt den Button)
-    const wrap = mk('div', '');
-    wrap.style.cssText = 'float:right;margin:0 0 8px 12px';
-    const b = mk('button', 'btn', 'Scorekarte als PDF');
-    b.onclick = () => capPdf(m);
-    wrap.appendChild(b);
-    box.insertBefore(wrap, box.firstChild);
   }
   return box;
 }
