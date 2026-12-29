@@ -232,7 +232,7 @@ function mstate(m){
   return {rows, done, text, winner: done ? (up > 0 ? 'a' : up < 0 ? 'b' : 'h') : null, up, holesA: hA, holesB: hB, played, extraRows};
 }
 
-function go(t){ D.tab = t; D.open = null; save(); render(); if (t === 'plan') queue(loadServerMatches); }
+function go(t){ D.tab = t; D.open = null; save(); render(); if (t === 'plan') queue(loadServerMatches); if (t === 'teams') queue(loadAnmeldungen); }
 
 /* ---------- Rollen und Server-Anbindung (Schritt 4) ----------
    Admin: Anmeldung mit E-Mail und Passwort am Server (Sitzung).
@@ -370,6 +370,7 @@ async function doLogin(){
     await pullSetup(); await pullScores();
     saveLocal(); render();
     queue(loadServerMatches);
+    queue(loadAnmeldungen);
   } catch (e){ $('#lerr').textContent = e.message; }
 }
 
@@ -1071,11 +1072,79 @@ function delP(id){
 }
 
 /* ---------- Teams & Gruppen ---------- */
+/* ---------- Einladung und Anmeldungen (Admin) ---------- */
+// Der Link wird nur direkt nach dem Erzeugen angezeigt, weil der Server nur einen Hash speichert.
+const ANM_STATUS = {offen: 'offen', freigegeben: 'freigegeben', abgelehnt: 'abgelehnt', uebernommen: 'als Team übernommen'};
+function einladungText(link){
+  return 'Hallo,\n\nihr seid zur Golf Absolute Matchplay Series 2027 eingeladen. Ein 2er-Team meldet ihr über diesen Link an:\n' +
+    link + '\n\nBitte gebt den Link nicht weiter. Der Organisator prüft eure Anmeldung und meldet sich bei euch.\n\nViele Grüße\nJacques Casez';
+}
+function vEinladung(){
+  const link = window.einlPending;
+  const send = link ? `<p><b>Link (nur jetzt sichtbar):</b><br><code style="word-break:break-all">${esc(link)}</code></p>
+    <button class="btn" onclick="einlSend('mail')">Per E-Mail</button> <button class="btn" onclick="einlSend('wa')">Per WhatsApp</button>` : '';
+  return `<div class="card"><h3>Einladung zur Team-Anmeldung</h3>
+  <p class="muted">Der Link ist ohne Frist gültig. Ein neu erzeugter Link macht den bisherigen ungültig.</p>
+  <button class="btn" onclick="einladungNeu()">Neuen Einladungslink erzeugen</button>
+  <div style="margin-top:8px">${send}</div>
+  <h3>Anmeldungen</h3><div id="anmBox">${window.anmListe ? anmListeHtml(window.anmListe) : '<p class="muted">Lädt…</p>'}</div></div>`;
+}
+async function einladungNeu(){
+  if (!confirm('Es wird ein neuer Einladungslink erzeugt. Der bisherige Link funktioniert danach nicht mehr. Fortfahren?')) return;
+  try {
+    const r = await apiReq('einladung', {method: 'POST'});
+    window.einlPending = new URL('anmeldung.html?token=' + r.token, location.href).href;
+    render();
+  } catch (e){ alert('Link konnte nicht erzeugt werden: ' + e.message); }
+}
+function einlSend(kind){
+  const text = einladungText(window.einlPending || '');
+  if (kind === 'mail'){
+    location.href = 'mailto:?subject=' + encodeURIComponent('Einladung zur Team-Anmeldung – Golf Absolute Matchplay Series 2027') + '&body=' + encodeURIComponent(text);
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  }
+}
+async function loadAnmeldungen(){
+  if (!SRV.admin) return;
+  try {
+    const r = await apiReq('anmeldungen');
+    window.anmListe = r.anmeldungen || [];
+  } catch (e){ window.anmListe = []; }
+  const box = $('#anmBox'); if (box) box.innerHTML = anmListeHtml(window.anmListe);
+}
+function anmListeHtml(list){
+  if (!list.length) return '<p class="muted">Noch keine Anmeldungen.</p>';
+  return list.map(a => {
+    const sp = a.spieler.map(s => `${esc(s.vorname)} ${esc(s.nachname)} · HCP ${esc(s.hcp)} · ${esc(s.tee)} · ${esc((fac(s.anlage) || {}).name || s.anlage)} · PLZ ${esc(s.plz)} · ${esc(s.email)} · ${esc(s.handy)}`).join('<br>');
+    const knoepfe = (a.status === 'offen' ? `<button class="btn" onclick="anmSet('${a.id}','freigegeben')">Freigeben</button> <button class="btn r" onclick="anmSet('${a.id}','abgelehnt')">Ablehnen</button>` : '') +
+      (a.status === 'freigegeben' ? `<button class="btn" onclick="anmUebernehmen('${a.id}')">Als Team übernehmen</button> <button class="btn r" onclick="anmSet('${a.id}','abgelehnt')">Ablehnen</button>` : '');
+    return `<div class="card" style="margin:8px 0"><b>${esc(a.team_name || '(ohne Teamname)')}</b> <span class="muted">· ${ANM_STATUS[a.status] || esc(a.status)} · ${new Date(a.created * 1000).toLocaleDateString('de-DE')}</span>
+      <div style="margin-top:4px">${sp}</div><div style="margin-top:6px">${knoepfe}</div></div>`;
+  }).join('');
+}
+async function anmSet(id, status){
+  try { await apiReq('anmeldung_status', {method: 'POST', id, body: {status}}); loadAnmeldungen(); }
+  catch (e){ alert('Fehler: ' + e.message); }
+}
+// Team und Spieler in die Turnierdaten übernehmen. E-Mail und Handy bleiben nur auf dem Server,
+// weil der Datenstand öffentlich abrufbar ist.
+async function anmUebernehmen(id){
+  const a = (window.anmListe || []).find(x => x.id === id); if (!a) return;
+  if (!confirm('Team und beide Spieler in die Spielerliste übernehmen?')) return;
+  const ps = a.spieler.map(s => {
+    const p = {id: uid(), vn: s.vorname, nn: s.nachname, name: pname(s.vorname, s.nachname), tee: s.tee === 'rot' ? 'rot' : 'gelb', hcp: num(s.hcp) || 0, r12: 0, r24: 0, facId: s.anlage};
+    D.players.push(p); return p;
+  });
+  D.teams.push({id: uid(), name: a.team_name || `${ps[0].name} / ${ps[1].name}`, p: [ps[0].id, ps[1].id], plz: a.spieler[0].plz});
+  sortP(); save(); render();
+  await anmSet(id, 'uebernommen');
+}
 function vTeams(){
   const used = new Set(D.teams.flatMap(t => [...t.p, ...(t.subs || [])]));
   const free = D.players.filter(p => !used.has(p.id));
   const opts = free.map(p => `<option value="${p.id}">${esc(p.name)} (${p.hcp})</option>`).join('');
-  return `<div class="card"><h3>2er-Teams</h3>
+  return `${vEinladung()}<div class="card"><h3>2er-Teams</h3>
   <p class="muted">${free.length} Spieler ohne Team. Jeder Spieler gehört nur zu einem Team.</p>
   <select id="t1">${opts}</select> <select id="t2">${opts}</select>
   <input id="tn" placeholder="Teamname (optional)"> <input id="tplz" class="s" maxlength="5" placeholder="PLZ Captain"> <button class="btn" onclick="addT()">Team bilden</button></div>

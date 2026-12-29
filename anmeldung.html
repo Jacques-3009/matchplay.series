@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team-Anmeldung – Golf Absolute Matchplay Series 2027</title>
+<style>
+  body{font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f4f7f9;color:#1d2a33;margin:0;padding:16px;line-height:1.45}
+  main{max-width:640px;margin:0 auto}
+  h1{font-size:1.35rem;margin:8px 0 4px}
+  h2{font-size:1.05rem;margin:18px 0 6px}
+  .card{background:#fff;border-radius:8px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:14px}
+  label{display:block;font-size:.9rem;margin:8px 0 2px}
+  input,select{width:100%;box-sizing:border-box;padding:9px;font-size:1rem;border:1px solid #b6c0c5;border-radius:6px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){.row{grid-template-columns:1fr}}
+  .muted{color:#5a6a73;font-size:.9rem}
+  .btn{background:#1d6fa5;color:#fff;border:0;border-radius:6px;padding:12px 18px;font-size:1rem;cursor:pointer;width:100%}
+  .btn:disabled{background:#8fa7b5}
+  .err{color:#a11d1d;background:#fbe9e9;border-radius:6px;padding:10px;margin:10px 0;display:none}
+  .ok{background:#e8f6ec;border-radius:6px;padding:14px;display:none}
+  .check{display:flex;gap:8px;align-items:flex-start;font-size:.92rem;margin-top:12px}
+  .check input{width:auto;margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Team-Anmeldung</h1>
+  <p class="muted">Golf Absolute Matchplay Series 2027 · Race to Marrakesch 2027. Zwei Spieler melden gemeinsam ein 2er-Team an. Der Admin prüft die Anmeldung und gibt sie frei.</p>
+
+  <div id="fehlt" class="err">Dieser Einladungslink ist ungültig oder nicht mehr aktiv. Bitte den Link vom Organisator verwenden.</div>
+
+  <form id="form" class="card" novalidate>
+    <label for="teamname">Teamname (optional)</label>
+    <input id="teamname" maxlength="100" placeholder="z. B. Die Birdie-Brüder">
+
+    <h2>Spieler 1</h2>
+    <div class="row">
+      <div><label for="p1nn">Nachname</label><input id="p1nn" maxlength="60" required></div>
+      <div><label for="p1vn">Vorname</label><input id="p1vn" maxlength="60" required></div>
+    </div>
+    <div class="row">
+      <div><label for="p1hcp">HCP-Index</label><input id="p1hcp" type="number" step="0.1" min="-10" max="54" required></div>
+      <div><label for="p1tee">Abschlag</label><select id="p1tee"><option value="gelb">Gelb</option><option value="rot">Rot</option></select></div>
+    </div>
+    <label for="p1anl">Heimatanlage</label>
+    <select id="p1anl" class="anl"></select>
+    <div class="row">
+      <div><label for="p1plz">PLZ</label><input id="p1plz" inputmode="numeric" maxlength="5" required></div>
+      <div><label for="p1mail">E-Mail</label><input id="p1mail" type="email" maxlength="190" required></div>
+    </div>
+    <label for="p1handy">Handynummer</label>
+    <input id="p1handy" type="tel" maxlength="25" required>
+
+    <h2>Spieler 2</h2>
+    <div class="row">
+      <div><label for="p2nn">Nachname</label><input id="p2nn" maxlength="60" required></div>
+      <div><label for="p2vn">Vorname</label><input id="p2vn" maxlength="60" required></div>
+    </div>
+    <div class="row">
+      <div><label for="p2hcp">HCP-Index</label><input id="p2hcp" type="number" step="0.1" min="-10" max="54" required></div>
+      <div><label for="p2tee">Abschlag</label><select id="p2tee"><option value="gelb">Gelb</option><option value="rot">Rot</option></select></div>
+    </div>
+    <label for="p2anl">Heimatanlage</label>
+    <select id="p2anl" class="anl"></select>
+    <div class="row">
+      <div><label for="p2plz">PLZ</label><input id="p2plz" inputmode="numeric" maxlength="5" required></div>
+      <div><label for="p2mail">E-Mail</label><input id="p2mail" type="email" maxlength="190" required></div>
+    </div>
+    <label for="p2handy">Handynummer</label>
+    <input id="p2handy" type="tel" maxlength="25" required>
+
+    <label class="check"><input id="einw" type="checkbox"> <span>Wir stimmen zu, dass meine Angaben (Name, HCP-Index, Heimatanlage, PLZ, E-Mail, Handynummer) zur Durchführung der Matchplay-Serie gespeichert und dem Organisator angezeigt werden. Die Speicherung endet nach Ende der Serie. Weitere Angaben stehen in der <a href="index.html">Datenschutzerklärung</a>.</span></label>
+
+    <div id="err" class="err"></div>
+    <button id="send" class="btn" type="submit" style="margin-top:14px">Team anmelden</button>
+  </form>
+
+  <div id="ok" class="ok card">Danke, eure Anmeldung ist eingegangen. Der Organisator prüft sie und meldet sich bei euch.</div>
+</main>
+<script>
+const API = 'backend/api.php';
+const TOKEN = (new URLSearchParams(location.search).get('token') || '').trim();
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+async function init(){
+  if (!/^[a-f0-9]{64}$/.test(TOKEN)){ show('fehlt'); document.getElementById('form').style.display = 'none'; return; }
+  try {
+    const setup = await fetch(API + '?r=setup', {cache: 'no-store'}).then(r => r.json());
+    const facs = (setup.data && setup.data.facilities) || [];
+    const opts = '<option value="">– bitte wählen –</option>' + facs.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
+    document.querySelectorAll('select.anl').forEach(s => s.innerHTML = opts);
+  } catch (e){
+    showErr('Die Anlagen konnten nicht geladen werden. Bitte die Seite neu laden.');
+  }
+}
+
+function show(id){ document.getElementById(id).style.display = 'block'; }
+function showErr(t){ const e = document.getElementById('err'); e.textContent = t; e.style.display = 'block'; }
+
+function spieler(n){
+  const v = id => document.getElementById(`p${n}${id}`).value.trim();
+  return {nachname: v('nn'), vorname: v('vn'), hcp: v('hcp'), anlage: document.getElementById(`p${n}anl`).value,
+          plz: v('plz'), email: v('mail'), handy: v('handy'), tee: document.getElementById(`p${n}tee`).value};
+}
+
+function pruefe(s, n){
+  if (!s.nachname || !s.vorname) return `Spieler ${n}: Vor- und Nachname fehlen.`;
+  if (s.hcp === '' || isNaN(+s.hcp) || +s.hcp < -10 || +s.hcp > 54) return `Spieler ${n}: HCP-Index zwischen -10 und 54 eingeben.`;
+  if (!s.anlage) return `Spieler ${n}: Heimatanlage wählen.`;
+  if (!/^\d{5}$/.test(s.plz)) return `Spieler ${n}: PLZ muss fünfstellig sein.`;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.email)) return `Spieler ${n}: E-Mail-Adresse prüfen.`;
+  if (!/^\+?[0-9 \/\-()]{6,25}$/.test(s.handy)) return `Spieler ${n}: Handynummer prüfen.`;
+  return null;
+}
+
+document.getElementById('form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  document.getElementById('err').style.display = 'none';
+  const a = spieler(1), b = spieler(2);
+  const fehler = pruefe(a, 1) || pruefe(b, 2) || (!document.getElementById('einw').checked ? 'Bitte der Verarbeitung zustimmen.' : null);
+  if (fehler){ showErr(fehler); return; }
+  const btn = document.getElementById('send'); btn.disabled = true;
+  try {
+    const res = await fetch(API + '?r=anmeldung', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({token: TOKEN, teamname: document.getElementById('teamname').value.trim(), einwilligung: true, spieler: [a, b]})});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || j.ok !== true) throw new Error(j.error || 'Die Anmeldung konnte nicht gespeichert werden.');
+    document.getElementById('form').style.display = 'none';
+    show('ok');
+  } catch (e){
+    showErr(e.message);
+    btn.disabled = false;
+  }
+});
+
+init();
+</script>
+</body>
+</html>

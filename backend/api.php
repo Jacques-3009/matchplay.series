@@ -6,6 +6,7 @@
 require __DIR__ . '/lib/db.php';
 require __DIR__ . '/lib/http.php';
 require __DIR__ . '/lib/matches.php';
+require __DIR__ . '/lib/anmeldung.php';
 
 $r = $_GET['r'] ?? '';
 $m = $_SERVER['REQUEST_METHOD'];
@@ -158,6 +159,42 @@ switch ($r) {
         }
         $who = caller($pdo);
         match_save_scores($pdo, (string)($_GET['id'] ?? ''), body_json(), $who['captain'], $who['admin']);
+        json_out(['ok' => true]);
+
+    // Einladungslink: Status (GET) und neuen Link erzeugen (POST), nur Admin
+    case 'einladung':
+        require_admin();
+        if ($m === 'GET') {
+            json_out(einladung_status($pdo));
+        }
+        if ($m === 'POST') {
+            json_out(['token' => einladung_neu($pdo)]);
+        }
+        fail('Methode nicht erlaubt', 405);
+
+    // Öffentlich: Team mit zwei Spielern anmelden (Token aus dem Einladungslink)
+    case 'anmeldung':
+        if ($m !== 'POST') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        anmeldung_speichern($pdo, body_json());
+        json_out(['ok' => true]);
+
+    // Admin: Anmeldungen ansehen und freigeben / ablehnen
+    case 'anmeldungen':
+        require_admin();
+        if ($m !== 'GET') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        json_out(['anmeldungen' => anmeldungen_liste($pdo)]);
+
+    case 'anmeldung_status':
+        require_admin();
+        if ($m !== 'POST') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $b = body_json();
+        anmeldung_status_setzen($pdo, (string)($_GET['id'] ?? ''), (string)($b['status'] ?? ''));
         json_out(['ok' => true]);
 
     // Termin, Tee-Time und Spielort (Heim-Captain, solange nicht bestätigt; Admin immer)
