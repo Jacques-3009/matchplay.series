@@ -45,7 +45,9 @@ input.s{width:64px;text-align:center}
 .card h3{color:var(--tema-himmel);margin:4px 0 8px}
 .muted{color:#4d5c66;font-size:13px}
 .win{color:#2f6b1e;font-weight:700}
-footer{max-width:1150px;margin:auto;padding:0 16px 24px;font-size:12px;color:#4d5c66}</style>
+footer{max-width:1150px;margin:auto;padding:0 16px 24px;font-size:12px;color:#4d5c66}
+.cgrid td, .cgrid th{text-align:center}
+.cgrid td:first-child, .cgrid th:first-child{text-align:left}</style>
 </head>
 <body>
 <header>
@@ -460,7 +462,7 @@ function captainKarte(m){
       const SEL = i => i === h ? ' style="background:#dfe9f5"' : '';
       const SUB = v => `<td style="background:#f2ead8"><b>${v}</b></td>`;
       const sumA = (arr, a, b) => { const v = arr.slice(a, b).filter(x => Number.isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) : ''; };
-      let g = `<div style="overflow-x:auto"><table><tr><th>Spieler</th>${[...Array(18)].map((_, i) => `<th${SEL(i)}>${i + 1}</th>${i === 8 ? '<th style="background:#f2ead8">Out</th>' : ''}`).join('')}<th style="background:#d4a017;color:#fff">In</th></tr>`;
+      let g = `<div style="overflow-x:auto"><table class="cgrid"><tr><th>Spieler</th>${[...Array(18)].map((_, i) => `<th${SEL(i)}>${i + 1}</th>${i === 8 ? '<th style="background:#f2ead8">Out</th>' : ''}`).join('')}<th style="background:#d4a017;color:#fff">In</th></tr>`;
       const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
       const hpAll = Array.isArray(f.hp) ? f.hp : [];
       g += `<tr><td class="muted">Par</td>${[...Array(18)].map((_, i) => `<td${SEL(i)}>${hp(i)}</td>${i === 8 ? SUB(sumA(hpAll, 0, 9)) : ''}`).join('')}${SUB(sumA(hpAll, 0, 18))}</tr>`;
