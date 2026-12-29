@@ -603,11 +603,14 @@ function vAnl(){
   <p class="muted">Werte bitte aus den offiziellen Scorekarten übernehmen. Die Vorgaben sind Platzhalter (Par 72, CR 72, Slope 113, Index 1–18).</p>
   <p>Aus FOREMAT: Datei <b>anlagen-export.json</b> (erzeugt mit <code>export_foremat.py</code>) hier laden: <input type="file" accept=".json" onchange="impAnl(this.files[0])"></p>
   ${ANL_OPEN ? anlDetail() : ''}
-  <table><tr><th>Anlage</th><th>Par Gelb</th><th>CR Gelb</th><th>Slope Gelb</th><th>Stroke Index Loch 1–18 (kommagetrennt)</th></tr>
+  <table><tr><th>Anlage</th><th>Par Gelb</th><th>CR Gelb</th><th>Slope Gelb</th><th>Par Rot</th><th>CR Rot</th><th>Slope Rot</th><th>Stroke Index Loch 1–18 (kommagetrennt)</th></tr>
   ${D.facilities.map(f => `<tr><td>${esc(f.name)}${anlOffen(f).length ? ` <b style="color:#9b2c2c">Noch offen: ${esc(anlOffen(f).join(', '))}</b>` : (f.geprueft ? ' <b style="color:#2e7d32">✔ geprüft</b>' : '')}<br>PLZ <input class="s" style="width:80px" value="${esc(f.plz || '')}" onchange="fplz('${f.id}',this.value)">${f.tees && f.tees.length ? `<br><select onchange="setTee('${f.id}',this.value)">${f.tees.map((t,i) => `<option value="${i}" ${i===f.tee?'selected':''}>${esc(t.name)} ${esc(t.gender)} · CR ${t.cr} / Slope ${t.slope}</option>`).join('')}</select>` : ''}<br><button class="btn" onclick="openAnl('${f.id}')">Prüfen</button> <button class="btn r" onclick="delFac('${f.id}')">Anlage löschen</button></td>
     <td><input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></td>
     <td><input class="s" type="number" step="0.1" value="${f.cr}" onchange="fu('${f.id}','cr',this.value)"></td>
     <td><input class="s" type="number" value="${f.slope}" onchange="fu('${f.id}','slope',this.value)"></td>
+    <td><input class="s" type="number" value="${rotWert(f,'par')}" onchange="frot('${f.id}','par',this.value)"></td>
+    <td><input class="s" type="number" step="0.1" value="${rotWert(f,'cr')}" onchange="frot('${f.id}','cr',this.value)"></td>
+    <td><input class="s" type="number" value="${rotWert(f,'slope')}" onchange="frot('${f.id}','slope',this.value)"></td>
     <td><input value="${f.si.join(',')}" style="width:340px" onchange="fsi('${f.id}',this.value)"></td></tr>`).join('')}
   </table>
   <p class="muted">Vorgabe nach Golf Absolute Regelwerk 2027: Deckel 36, Aktivitätsabzug, 90 % WHS. Fest eingestellt.</p></div>`;
@@ -622,6 +625,8 @@ function anlOffen(f){
   if (![r.par, r.cr, r.slope].every(v => typeof v === 'number' && !isNaN(v))) o.push('Rot-Werte (Par/CR/Slope)');
   return o;
 }
+// Rot-Wert für Anzeige im Eingabefeld (leer, solange nicht eingetragen)
+function rotWert(f, k){ return (f.rot && f.rot[k] != null && !isNaN(f.rot[k])) ? f.rot[k] : ''; }
 // Rot-Abschlag (Damen): Par, CR, Slope; leer lassen, solange nicht bekannt
 function frot(id, k, v){ const f = fac(id); f.rot = f.rot || {}; f.rot[k] = v === '' ? null : num(v); f.geprueft = false; save(); render(); }
 function openAnl(id){ ANL_OPEN = id; render(); }
