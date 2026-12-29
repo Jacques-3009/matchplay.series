@@ -47,7 +47,10 @@ input.s{width:64px;text-align:center}
 .win{color:#2f6b1e;font-weight:700}
 footer{max-width:1150px;margin:auto;padding:0 16px 24px;font-size:12px;color:#4d5c66}
 .cgrid{table-layout:fixed;width:100%;min-width:820px}
-.cgrid td:first-child, .cgrid th:first-child{width:150px}
+.cgrid td:first-child, .cgrid th:first-child{width:150px;position:sticky;left:0;z-index:1;background:#fff}
+.cgrid th:first-child{background:#f2ead8}
+.cgrid tr.hometeam td{background:#eef5fb}
+.cgrid tr.hometeam td:first-child{background:#eef5fb}
 .cgrid td, .cgrid th{text-align:center}
 .cgrid td:first-child, .cgrid th:first-child{text-align:left}</style>
 </head>
@@ -483,7 +486,7 @@ function captainKarte(m){
       };
       ctx.names.forEach((n, p) => {
         // Vorgabe-Zeile: je Vorgabeschlag ein Strich auf dem Loch
-        const TINT = p < 2 ? ' style="background:#eef5fb"' : ''; // Heimteam leicht schattiert, Gastteam hell
+        const TINT = p < 2 ? ' class="hometeam"' : ''; // Heimteam leicht schattiert, Gastteam hell
         g += `<tr${TINT}><td class="muted">Vorgabe ${ctx.ph[p]}</td>` + [...Array(18)].map((_, hh) => {
           const k = strokes(ctx.ph[p], hh, f); let s = '';
           for (let j = 0; j < k; j++) s += '<span style="display:inline-block;width:3px;height:12px;background:#0b3a5b;margin:0 1px"></span>';
