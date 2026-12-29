@@ -604,7 +604,7 @@ function vAnl(){
   <p>Aus FOREMAT: Datei <b>anlagen-export.json</b> (erzeugt mit <code>export_foremat.py</code>) hier laden: <input type="file" accept=".json" onchange="impAnl(this.files[0])"></p>
   ${ANL_OPEN ? anlDetail() : ''}
   <table><tr><th>Anlage</th><th>Par Gelb</th><th>CR Gelb</th><th>Slope Gelb</th><th>Stroke Index Loch 1–18 (kommagetrennt)</th></tr>
-  ${D.facilities.map(f => `<tr><td>${esc(f.name)}${anlOffen(f).length ? ` <b style="color:#9b2c2c">Noch offen: ${esc(anlOffen(f).join(', '))}</b>` : ''}<br>PLZ <input class="s" style="width:80px" value="${esc(f.plz || '')}" onchange="fplz('${f.id}',this.value)">${f.tees && f.tees.length ? `<br><select onchange="setTee('${f.id}',this.value)">${f.tees.map((t,i) => `<option value="${i}" ${i===f.tee?'selected':''}>${esc(t.name)} ${esc(t.gender)} · CR ${t.cr} / Slope ${t.slope}</option>`).join('')}</select>` : ''}<br><button class="btn" onclick="openAnl('${f.id}')">Prüfen</button> <button class="btn r" onclick="delFac('${f.id}')">Anlage löschen</button></td>
+  ${D.facilities.map(f => `<tr><td>${esc(f.name)}${anlOffen(f).length ? ` <b style="color:#9b2c2c">Noch offen: ${esc(anlOffen(f).join(', '))}</b>` : (f.geprueft ? ' <b style="color:#2e7d32">✔ geprüft</b>' : '')}<br>PLZ <input class="s" style="width:80px" value="${esc(f.plz || '')}" onchange="fplz('${f.id}',this.value)">${f.tees && f.tees.length ? `<br><select onchange="setTee('${f.id}',this.value)">${f.tees.map((t,i) => `<option value="${i}" ${i===f.tee?'selected':''}>${esc(t.name)} ${esc(t.gender)} · CR ${t.cr} / Slope ${t.slope}</option>`).join('')}</select>` : ''}<br><button class="btn" onclick="openAnl('${f.id}')">Prüfen</button> <button class="btn r" onclick="delFac('${f.id}')">Anlage löschen</button></td>
     <td><input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></td>
     <td><input class="s" type="number" step="0.1" value="${f.cr}" onchange="fu('${f.id}','cr',this.value)"></td>
     <td><input class="s" type="number" value="${f.slope}" onchange="fu('${f.id}','slope',this.value)"></td>
@@ -623,7 +623,7 @@ function anlOffen(f){
   return o;
 }
 // Rot-Abschlag (Damen): Par, CR, Slope; leer lassen, solange nicht bekannt
-function frot(id, k, v){ const f = fac(id); f.rot = f.rot || {}; f.rot[k] = v === '' ? null : num(v); save(); render(); }
+function frot(id, k, v){ const f = fac(id); f.rot = f.rot || {}; f.rot[k] = v === '' ? null : num(v); f.geprueft = false; save(); render(); }
 function openAnl(id){ ANL_OPEN = id; render(); }
 function closeAnl(){ ANL_OPEN = null; render(); }
 function anlDetail(){
@@ -640,6 +640,7 @@ function anlDetail(){
   <label>CR <input class="s" type="number" step="0.1" value="${rv('cr')}" onchange="frot('${f.id}','cr',this.value)"></label>
   <label>Slope <input class="s" type="number" value="${rv('slope')}" onchange="frot('${f.id}','slope',this.value)"></label></p>
   <p class="muted">${tee ? tee.replace(' · ', '') : ''}</p>
+  <p><label><input type="checkbox" ${f.geprueft ? 'checked' : ''} ${o.length ? 'disabled' : ''} onchange="setGeprueft('${f.id}', this.checked)"> Alle Werte gegen die Scorekarte geprüft</label>${o.length ? ' <span class="muted">(erst möglich, wenn nichts mehr offen ist)</span>' : ''}</p>
   <div style="overflow-x:auto"><table><tr><th>Loch</th>${[...Array(18)].map((_, h) => `<th>${h + 1}</th>`).join('')}</tr>
   <tr><th>Stroke Index</th>${f.si.map(v => `<td>${v}</td>`).join('')}</tr></table></div>
   <p><label>Stroke Index Loch 1–18 (18 Zahlen von 1 bis 18, mit Komma getrennt): <input value="${f.si.join(',')}" style="width:340px" onchange="fsi('${f.id}',this.value)"></label></p>
@@ -685,12 +686,14 @@ function impAnl(file){
   };
   r.readAsText(file);
 }
-function fu(id, k, v){ fac(id)[k] = num(v); save(); render(); }
+// Jede Änderung an den Werten nimmt die Prüfmarkierung zurück
+function fu(id, k, v){ const f = fac(id); f[k] = num(v); f.geprueft = false; save(); render(); }
 function fsi(id, v){
   const a = v.split(/[,; ]+/).map(Number).filter(x => x > 0);
   if (a.length !== 18 || new Set(a).size !== 18 || Math.max(...a) > 18){ alert('Stroke Index: 18 verschiedene Zahlen von 1 bis 18 eingeben.'); return; }
-  fac(id).si = a; save(); render();
+  const f = fac(id); f.si = a; f.geprueft = false; save(); render();
 }
+function setGeprueft(id, v){ const f = fac(id); f.geprueft = !!v && anlOffen(f).length === 0; save(); render(); }
 
 /* ---------- Spieler ---------- */
 /* Spieler: Vorname und Nachname getrennt; Anzeige „Nachname, Vorname“; immer nach Nachname sortiert */
