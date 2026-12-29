@@ -579,6 +579,12 @@ function captainKarte(m){
         return `<span style="${BOX(rd)}background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${v}</span>`;
       };
       ctx.names.forEach((n, p) => {
+        // Teamüberschrift vor jedem Team: Teamname und die beiden Spieler
+        if (p % 2 === 0){
+          const tid = p === 0 ? m.home_team : m.away_team;
+          const pair = [ctx.names[p], ctx.names[p + 1]].map(x => esc(x)).join(' &amp; ');
+          g += `<tr><td colspan="21" style="text-align:left;background:#f2ead8"><b>${esc(teamName(tid))}</b> <span class="muted">${pair}</span></td></tr>`;
+        }
         // Vorgabe-Zeile: je Vorgabeschlag ein Strich auf dem Loch
         const TINT = p < 2 ? ' class="hometeam"' : ''; // Heimteam leicht schattiert, Gastteam hell
         g += `<tr${TINT}><td class="muted">Vorgabe ${ctx.ph[p]}</td>` + [...Array(18)].map((_, hh) => {
