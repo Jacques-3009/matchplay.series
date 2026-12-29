@@ -265,6 +265,7 @@ function setupData(){
 }
 function applySetup(s){
   SETUP_KEYS.forEach(k => { if (k in s) D[k] = s[k]; });
+  migratePlayers();
   if (Array.isArray(s.matches)){
     const lokal = Object.fromEntries(D.matches.map(m => [m.id, m]));
     // Lokale Fotos und Meldungen bleiben am Gerät erhalten
@@ -652,13 +653,32 @@ function fsi(id, v){
 }
 
 /* ---------- Spieler ---------- */
+/* Spieler: Vorname und Nachname getrennt; Anzeige „Nachname, Vorname“; immer nach Nachname sortiert */
+const pname = (vn, nn) => [nn, vn].filter(Boolean).join(', ');
+function splitName(n){
+  n = (n || '').trim();
+  if (n.includes(',')){ const [nn, ...r] = n.split(','); return {nn: nn.trim(), vn: r.join(',').trim()}; }
+  const parts = n.split(/\s+/);
+  if (parts.length < 2) return {vn: '', nn: parts[0] || ''};
+  return {vn: parts.slice(0, -1).join(' '), nn: parts[parts.length - 1]};
+}
+function sortP(){ D.players.sort((a, b) => (a.nn || '').localeCompare(b.nn || '', 'de') || (a.vn || '').localeCompare(b.vn || '', 'de')); }
+// Bestehende Spieler ohne Vor-/Nachname: Name wird am letzten Leerzeichen getrennt (bitte prüfen)
+function migratePlayers(){
+  if (!Array.isArray(D.players)) return;
+  D.players.forEach(p => {
+    if (p.nn === undefined) Object.assign(p, splitName(p.name));
+    p.name = pname(p.vn, p.nn);
+  });
+  sortP();
+}
 function vSp(){
   return `<div class="card"><h3>Spieler</h3>
-  <p class="muted">Name, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
-  <input id="pn" placeholder="Name"> <input id="ph" class="s" placeholder="HCP"> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
+  <p class="muted">Vorname, Nachname, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
+  <input id="pvn" placeholder="Vorname"> <input id="pnn" placeholder="Nachname"> <input id="ph" class="s" placeholder="HCP"> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
   <select id="pf">${D.facilities.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
   <button class="btn" onclick="addP()">Hinzufügen</button>
-  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Name;HCP;Anlage)</summary>
+  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Vorname;Nachname;HCP;Anlage)</summary>
   <textarea id="pbulk" rows="6" style="width:100%"></textarea>
   <p><button class="btn" onclick="bulkP()">Importieren</button></p></details></div>
   <div class="card"><table><tr><th>Name</th><th>HCP-Index</th><th>Runden 12 / 24 Mon.</th><th>Index nach Deckel/Abzug</th><th>Heimatanlage</th><th></th></tr>
@@ -666,19 +686,20 @@ function vSp(){
   </table><p class="muted">${D.players.length} Spieler</p></div>`;
 }
 function addP(){
-  const n = $('#pn').value.trim(); if (!n) return;
-  D.players.push({id:uid(), name:n, hcp:num($('#ph').value)||0, r12:+$('#pr12').value||0, r24:+$('#pr24').value||0, facId:$('#pf').value});
-  save(); render();
+  const vn = $('#pvn').value.trim(), nn = $('#pnn').value.trim();
+  if (!nn){ alert('Bitte den Nachnamen eintragen.'); return; }
+  D.players.push({id:uid(), vn, nn, name: pname(vn, nn), hcp:num($('#ph').value)||0, r12:+$('#pr12').value||0, r24:+$('#pr24').value||0, facId:$('#pf').value});
+  sortP(); save(); render();
 }
 function bulkP(){
   const lines = $('#pbulk').value.split('\n').map(l => l.trim()).filter(Boolean);
   for (const line of lines){
-    const [name, hcp, anl] = line.split(';').map(s => s?.trim());
-    if (!name) continue;
+    const [vn, nn, hcp, anl] = line.split(';').map(s => s?.trim());
+    if (!nn) continue;
     const f = D.facilities.find(x => anl && x.name.toLowerCase().includes(anl.toLowerCase())) || D.facilities[0];
-    D.players.push({id:uid(), name, hcp:num(hcp)||0, facId:f.id});
+    D.players.push({id:uid(), vn: vn || '', nn, name: pname(vn, nn), hcp:num(hcp)||0, facId:f.id});
   }
-  save(); render();
+  sortP(); save(); render();
 }
 function delP(id){
   if (!confirm('Spieler entfernen? Ein eventuelles Team wird ebenfalls gelöscht.')) return;
@@ -1528,6 +1549,7 @@ function imp(f){
   r.readAsText(f);
 }
 
+migratePlayers();
 init();
 
 // Service Worker nur über https oder localhost (nicht über file://)
