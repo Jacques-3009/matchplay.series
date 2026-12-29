@@ -529,7 +529,12 @@ function msCell(up, lab){
 function captainKarte(m){
   const box = mk('div', 'spiel'); box.id = 'spiel_' + m.id;
   box.appendChild(mk('div', 'paarung', teamName(m.home_team) + ' gegen ' + teamName(m.away_team)));
-  box.appendChild(mk('div', 'muted', 'Status: ' + statusText(m.status)));
+  // Termin (Datum, Tee-Time, Spielort) und Ergebnis getrennt
+  const tDatum = m.termin_datum ? m.termin_datum.split('-').reverse().join('.') : '';
+  const tAnlage = (capCtx(m).f || {}).name || '';
+  const tZeile = [tDatum, m.termin_zeit ? m.termin_zeit + ' Uhr' : '', tAnlage].filter(Boolean).join(' · ');
+  box.appendChild(mk('div', 'muted', 'Termin: ' + (m.termin_status === 'bestaetigt' ? 'bestätigt' : 'unbestätigt') + (tZeile ? ' (' + tZeile + ')' : '')));
+  box.appendChild(mk('div', 'muted', 'Ergebnis: ' + statusText(m.status)));
   { // Fortlaufende Ergebnisanzeige (Matchbalken) wie in FOREMAT
     const ctx0 = capCtx(m);
     if (ctx0.f){

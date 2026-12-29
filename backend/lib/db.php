@@ -68,6 +68,8 @@ function ensure_schema(PDO $pdo): void {
             home_team VARCHAR(40) NOT NULL,
             away_team VARCHAR(40) NOT NULL,
             facility_id VARCHAR(40) NOT NULL DEFAULT '',
+            termin_datum VARCHAR(10) NOT NULL DEFAULT '',
+            termin_zeit VARCHAR(5) NOT NULL DEFAULT '',
             status VARCHAR(20) NOT NULL DEFAULT 'offen',
             scores LONGTEXT,
             entered_by VARCHAR(40) NOT NULL DEFAULT '',

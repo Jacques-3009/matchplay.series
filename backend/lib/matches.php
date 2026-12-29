@@ -66,12 +66,17 @@ function match_row(PDO $pdo, string $id): array {
 }
 
 function match_public(array $m): array {
+    // Termin: bestätigt, sobald Datum, Tee-Time und Spielort (Anlage) feststehen
+    $termin_ok = ($m['termin_datum'] ?? '') !== '' && ($m['termin_zeit'] ?? '') !== '' && ($m['facility_id'] ?? '') !== '';
     return [
         'id' => $m['id'],
         'group_id' => $m['group_id'],
         'home_team' => $m['home_team'],
         'away_team' => $m['away_team'],
         'facility_id' => $m['facility_id'],
+        'termin_datum' => $m['termin_datum'] ?? '',
+        'termin_zeit' => $m['termin_zeit'] ?? '',
+        'termin_status' => $termin_ok ? 'bestaetigt' : 'unbestaetigt',
         'status' => $m['status'],
         'scores' => $m['scores'] ? json_decode($m['scores'], true) : null,
         'entered_at' => (int)$m['entered_at'],
@@ -111,6 +116,11 @@ function matches_sync(PDO $pdo, array $liste): int {
             $pdo->prepare("INSERT INTO matches (id, group_id, home_team, away_team, facility_id, status) VALUES (?, ?, ?, ?, ?, 'offen')")
                 ->execute([$id, (string)($m['group_id'] ?? ''), (string)$m['home_team'], (string)$m['away_team'], (string)($m['facility_id'] ?? '')]);
         }
+        // Termin (Datum und Tee-Time) bei jeder Übernahme aktualisieren, auch nach dem Eintragen
+        $fix = is_array($m['fixed'] ?? null) ? $m['fixed'] : [];
+        $datum = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($fix['date'] ?? '')) ? (string)$fix['date'] : '';
+        $zeit = preg_match('/^\d{2}:\d{2}$/', (string)($fix['time'] ?? '')) ? (string)$fix['time'] : '';
+        $pdo->prepare("UPDATE matches SET termin_datum = ?, termin_zeit = ? WHERE id = ?")->execute([$datum, $zeit, $id]);
     }
     // Offene Spiele, die im Spielplan nicht mehr vorkommen, entfernen
     $offen = $pdo->query("SELECT id FROM matches WHERE status = 'offen'")->fetchAll();
