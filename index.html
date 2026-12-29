@@ -429,7 +429,13 @@ function capRedraw(mid){
   const m = (window.capM || {})[mid]; const old = document.getElementById('spiel_' + mid);
   if (m && old) old.replaceWith(captainKarte(m));
 }
-function capGo(mid, i){ window.capH = window.capH || {}; window.capH[mid] = i; capRedraw(mid); }
+// Ein Loch zählt für den Matchstand, sobald der Captain darüber hinaus zu einem späteren Loch weitergeklickt hat
+function capGo(mid, i){
+  window.capH = window.capH || {}; window.capDone = window.capDone || {}; window.capDone[mid] = window.capDone[mid] || new Set();
+  const cur = window.capH[mid] || 0;
+  if (i > cur) for (let k = cur; k < i; k++) window.capDone[mid].add(k);
+  window.capH[mid] = i; capRedraw(mid);
+}
 function capStep(mid, h, i, d){
   const S = window.capS[mid]; let v = S[h][i];
   const cf = capCtx((window.capM || {})[mid]).f;
@@ -444,13 +450,15 @@ function capSet(mid, h, i, val){
 }
 // Matchplay wie FOREMAT: je Team zählt das beste Netto-Ergebnis (Brutto minus Vorgabeschläge des Lochs).
 // Das niedrigere Team-Ergebnis gewinnt das Loch. Rückgabe: Stand je Loch, Endergebnis und Ergebnistext.
-function capMatch(m, ctx, S){
+function capMatch(m, ctx, S, done){
   const f = ctx.f, names = ctx.names;
   const hn = teamName(m.home_team), an = teamName(m.away_team);
   const best = (h, idx) => { let b = null; idx.forEach(p => { const v = (S[h] || [])[p]; if (v == null) return; const n = v - strokes(ctx.ph[p], h, f); if (b === null || n < b) b = n; }); return b; };
   const per = [...Array(18)].map(() => null);
   let up = 0, played = 0, res = null;
   for (let h = 0; h < 18; h++){
+    // Live-Ansicht: nur Löcher zählen, über die schon weitergeklickt wurde (done); die PDF-Ansicht zählt alle eingetragenen Löcher
+    if (done && !done.has(h)) break;
     const hb = best(h, [0, 1]), ab = best(h, [2, 3]);
     if (hb === null || ab === null) break;
     if (hb < ab) up++; else if (ab < hb) up--;
@@ -489,7 +497,8 @@ function captainKarte(m){
         window.capS[m.id] = [...Array(18)].map((_, h) => (sc[h] || [null, null, null, null]).slice(0, 4).map(v => v ?? null));
       }
       const S = window.capS[m.id], h = window.capH[m.id] || 0, f = ctx.f;
-      const MS = capMatch(m, ctx, S);
+      window.capDone = window.capDone || {}; window.capDone[m.id] = window.capDone[m.id] || new Set();
+      const MS = capMatch(m, ctx, S, window.capDone[m.id]);
       // Beim ersten Öffnen eines Lochs ist das Ergebnis mit Par vorbelegt (nur wenn Par bekannt ist)
       window.capVisited = window.capVisited || {}; window.capVisited[m.id] = window.capVisited[m.id] || new Set();
       if (!window.capVisited[m.id].has(h) && Array.isArray(f.hp)){
