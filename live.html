@@ -33,7 +33,7 @@
 </header>
 <main>
   <div id="liste"><div class="leer">Lädt …</div></div>
-  <p class="info">Angezeigt werden nur eingetragene oder bestätigte Ergebnisse. Die Angaben sind das Brutto je Loch (bester Schlag je Team). Die Vorgabe und das Matchergebnis nach Golf Absolute Regelwerk werden nicht berechnet.</p>
+  <p class="info">Angezeigt werden nur eingetragene oder bestätigte Ergebnisse. Der Stand ist das Matchplay: je Team zählt das beste Netto-Ergebnis nach Vorgabe, das niedrigere Ergebnis gewinnt das Loch. Die Tabelle darunter zeigt das Brutto je Loch.</p>
 </main>
 <script>
 const API = 'backend/api.php';
@@ -50,6 +50,68 @@ function el(tag, cls, text){
 function bestBrutto(hole, von){
   const werte = hole.slice(von, von + 2).filter(x => x !== null && x !== undefined && x !== '');
   return werte.length ? Math.min(...werte) : null;
+}
+
+// ---- Matchplay wie in der App (Regelwerk Punkt 3 und 4) ----
+let TEAMS = {}, PLAYERS = {}, FACS_FULL = {}, SMATCH = {};
+function rnd(x){ return Math.sign(x) * Math.round(Math.abs(x)); }
+function deduction(p){
+  const n12 = p.r12 || 0, n24 = Math.max(p.r24 || 0, n12);
+  if (n12 >= 5) return 0;
+  return Math.min(6, Math.max(0, 8 - n24));
+}
+function playHcp(p, f){
+  const r = f.rot;
+  const t = (p.tee === 'rot' && r && [r.par, r.cr, r.slope].every(v => typeof v === 'number' && !isNaN(v))) ? r : {par: f.par, cr: f.cr, slope: f.slope};
+  const eff = Math.min(p.hcp, 36) - deduction(p);
+  return rnd(0.9 * rnd(eff * t.slope / 113 + (t.cr - t.par)));
+}
+function strokesAt(ph, h, f){ if (ph <= 0) return 0; return Math.floor(ph / 18) + (f.si[h] <= ph % 18 ? 1 : 0); }
+function lineupIds(sm, tid){ return (sm.lineup && sm.lineup[tid]) || ((TEAMS[tid] && TEAMS[tid].p) || []); }
+// Matchstand: je Team das beste Netto, das niedrigere Ergebnis gewinnt das Loch
+function matchplay(m){
+  const f = FACS_FULL[m.facility_id]; if (!f || !Array.isArray(f.si)) return null;
+  const sm = SMATCH[m.id] || {};
+  const ids = [...lineupIds(sm, m.home_team), ...lineupIds(sm, m.away_team)];
+  const raw = ids.map(id => PLAYERS[id] ? playHcp(PLAYERS[id], f) : 0);
+  const mn = Math.min(...raw), ph = raw.map(x => x - mn);
+  const S = Array.isArray(m.scores) ? m.scores : [];
+  const best = (h, idx) => { let b = null; idx.forEach(p => { const v = (S[h] || [])[p]; if (v == null || v === '') return; const n = v - strokesAt(ph[p], h, f); if (b === null || n < b) b = n; }); return b; };
+  const per = [], hn = teams[m.home_team] || m.home_team, an = teams[m.away_team] || m.away_team;
+  let up = 0, played = 0, res = null;
+  for (let h = 0; h < 18; h++){
+    const hb = best(h, [0, 1]), ab = best(h, [2, 3]);
+    if (hb === null || ab === null) break;
+    if (hb < ab) up++; else if (ab < hb) up--;
+    played++; per[h] = up;
+    const rem = 18 - played;
+    if (Math.abs(up) > rem){ res = {leader: up > 0 ? hn : an, text: `${Math.abs(up)} & ${rem}`}; break; }
+  }
+  if (!res && played === 18) res = up === 0 ? {leader: null, text: 'geteilt'} : {leader: up > 0 ? hn : an, text: `${Math.abs(up)} UP`};
+  return {per, res, played, hn, an, up};
+}
+function lab(up){ return up === 0 ? 'AS' : `${Math.abs(up)} UP`; }
+function matchBar(m){
+  const mp = matchplay(m); if (!mp) return el('div', 'hinweis', 'Anlage oder Vorgaben fehlen – Matchstand nicht berechnet.');
+  const vals = mp.per.filter(x => x !== null && x !== undefined), played = vals.length;
+  const fin = !!mp.res;
+  const up = fin ? (mp.res.leader === mp.hn ? 1 : mp.res.leader === mp.an ? -1 : 0) : (played ? Math.sign(vals[played - 1]) : 0);
+  const win = 'background:#e3edf7;color:#1a1a1a;border-left:6px solid #1565c0';
+  const lose = 'background:#c62828;color:#fff';
+  const neutral = 'background:#eceff1;color:#1a1a1a';
+  const side = (st, name, right) => { const d = el('div', '', name); d.style.cssText = st + ';flex:1;padding:10px 12px;border-radius:4px;font-weight:bold;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (right ? 'text-align:right' : ''); return d; };
+  const mid = el('div', '', fin ? (mp.res.leader ? mp.res.text : 'geteilt') : (played ? lab(vals[played - 1]) : '–') + (up > 0 ? ' ‹' : up < 0 ? ' ›' : ''));
+  mid.style.cssText = 'background:#c62828;color:#fff;font-weight:bold;font-size:18px;padding:10px;border-radius:4px;min-width:84px;text-align:center;display:flex;align-items:center;justify-content:center';
+  const row = el('div'); row.style.cssText = 'display:flex;align-items:stretch;gap:6px';
+  row.appendChild(side(up > 0 ? win : up < 0 ? lose : neutral, mp.hn, false));
+  row.appendChild(mid);
+  row.appendChild(side(up < 0 ? win : up > 0 ? lose : neutral, mp.an, true));
+  const wrap = el('div'); wrap.style.margin = '10px 0';
+  wrap.appendChild(row);
+  const sub = el('div', 'hinweis', fin ? 'beendet' : played === 0 ? 'noch nicht gestartet' : `nach Loch ${played} von 18`);
+  sub.style.textAlign = 'center';
+  wrap.appendChild(sub);
+  return wrap;
 }
 
 function spielKarte(m){
@@ -80,12 +142,8 @@ function spielKarte(m){
       if (h < a) hWins++; else if (a < h) aWins++; else halve++;
     }
   }
-  const stand = el('div', 'stand', gespielt ? `${hWins} : ${aWins}` : '– : –');
-  box.appendChild(stand);
-  box.appendChild(el('div', 'hinweis',
-    gespielt
-      ? `Brutto-Lochvergleich: ${hWins} Löcher ${home}, ${aWins} Löcher ${away}, ${halve} halbiert · ${gespielt} Löcher gewertet · Brutto ${sumH} : ${sumA}`
-      : 'Noch keine gewerteten Löcher'));
+  box.appendChild(matchBar(m));
+  box.appendChild(el('div', 'hinweis', `Brutto je Loch: ${gespielt} Löcher gewertet · Brutto ${sumH} : ${sumA}`));
 
   // Tabelle Loch 1–18
   const wrap = el('div', 'scroll');
@@ -115,7 +173,11 @@ async function laden(){
     const d = setupRes.data || {};
     teams = {}; facs = {};
     (d.teams || []).forEach(t => { teams[t.id] = t.name || t.id; });
-    (d.facilities || []).forEach(f => { facs[f.id] = f.name || f.id; });
+    (d.facilities || []).forEach(f => { facs[f.id] = f.name || f.id; FACS_FULL[f.id] = f; });
+    TEAMS = {}; PLAYERS = {}; SMATCH = {};
+    (d.teams || []).forEach(t => { TEAMS[t.id] = t; });
+    (d.players || []).forEach(p => { PLAYERS[p.id] = p; });
+    (d.matches || []).forEach(sm => { SMATCH[sm.id] = sm; });
 
     const liste = document.getElementById('liste');
     liste.textContent = '';

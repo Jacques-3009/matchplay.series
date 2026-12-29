@@ -507,10 +507,7 @@ function capRoGrid(m, ctx){
   t += row('Par', hpAll, 'muted') + row('Stroke Index', f.si || [], 'muted');
   ctx.names.forEach((n, p) => { t += row(`${esc(n)} <span class="muted">(Vorgabe ${ctx.ph[p]})</span>`, I.map(i => S[i][p])); });
   t += `<tr><td><b>Matchstand</b></td>${I.map(i => msCell(MS.per[i], MS.lab) + (i === 8 ? '<td></td>' : '')).join('')}<td></td></tr>`;
-  const res = MS.res && MS.res.leader ? `Ergebnis: ${esc(MS.res.leader)} gewinnt ${MS.res.text}` : MS.text;
-  return `<div style="margin:10px 0 4px;font-size:17px"><b>${res}</b></div>
-    <div class="muted" style="margin-bottom:6px">Blau: ${esc(MS.hn)} vorn · Rot: ${esc(MS.an)} vorn</div>
-    <div style="overflow-x:auto"><table class="cgrid">${t}</table></div>`;
+  return `<div style="overflow-x:auto"><table class="cgrid">${t}</table></div>`;
 }
 // Zelle für den Matchstand: blau = Heimteam vorn, rot = Gastteam vorn
 function msCell(up, lab){
@@ -591,7 +588,6 @@ function captainKarte(m){
       // Legende mit der Anzahl je Ergebnis (alle Spieler dieses Spiels)
       const leg = Object.keys(TYP).map(t => { const [bg, fg, rd] = TYP[t]; const lab = {eagle: 'Eagle', birdie: 'Birdie', par: 'Par', bogey: 'Bogey', double: 'Doppelbogey und mehr'}[t];
         return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="${BOX(rd)}background:${bg};color:${fg};border-radius:${rd};font-weight:bold">${cnt[t]}</span>${lab}</span>`; }).join('');
-      box.insertAdjacentHTML('beforeend', `<div style="margin:10px 0 4px;font-size:17px"><b>${esc(MS.text)}</b></div><div class="muted" style="margin-bottom:6px">Blau: ${esc(MS.hn)} vorn · Rot: ${esc(MS.an)} vorn</div>`);
       box.insertAdjacentHTML('beforeend', `<div style="margin:8px 0 12px">${leg}</div>`);
       // Lochauswahl
       box.insertAdjacentHTML('beforeend', `<div style="display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin:10px 0">${[...Array(18)].map((_, i) => `<button onclick="capGo('${m.id}',${i})" style="padding:8px 2px;border:1px solid ${i === h ? '#003a5d' : '#c9d3da'};border-radius:2px;background:${i === h ? '#003a5d' : '#fff'};color:${i === h ? '#fff' : '#003a5d'};cursor:pointer;line-height:1.2"><div style="font-size:20px;font-weight:bold">${i + 1}</div><div style="font-size:12px">Par ${Array.isArray(f.hp) ? f.hp[i] : '–'}</div></button>`).join('')}</div>`);
@@ -1108,7 +1104,8 @@ function vPlan(){
     <td>${vs(m)}</td>
     <td><select onchange="setFac('${m.id}',this.value)">${D.facilities.map(f => `<option value="${f.id}" ${f.id===m.fac?'selected':''}>${esc(f.name)}</option>`).join('')}</select></td>
     <td class="${s.done?'win':''}">${esc(s.text)}</td>
-    <td><button class="btn" onclick="openM('${m.id}')">Scorekarte</button></td></tr>`; }).join('')}
+    <td><button class="btn" onclick="openM('${m.id}')">Scorekarte</button></td></tr>
+    <tr><td colspan="4">${barD(m)}</td></tr>`; }).join('')}
   </table></div>`).join('') + vFinalQual() + (D.open ? vCard(D.open) : '');
 }
 /* ---------- Finalqualifikation (Phase 2 → Finale Marrakesch) ---------- */
@@ -1353,6 +1350,19 @@ function reportUI(m){
   }
   return `<div class="card"><h3>Ergebnis</h3>${body}</div>`;
 }
+// Matchbalken aus den lokalen Daten (Spielplan, Scorekarte, Tabelle)
+function barD(m){
+  const f = fac(m.fac), A = tm(m.a), B = tm(m.b);
+  if (!f || !A || !B) return '';
+  const ph = matchPH(m); if (!ph) return '';
+  const sc = D.scores[m.id] || {};
+  const swap = m.home !== m.a; // Heimteam zuerst: bei swap stehen die Heimspieler an Position 2 und 3
+  const ord = swap ? [2, 3, 0, 1] : [0, 1, 2, 3];
+  const S = [...Array(18)].map((_, h) => { const s4 = sc[h] || [null, null, null, null]; return ord.map(i => s4[i] ?? null); });
+  const ctx = {f, names: [], ph: ord.map(i => ph[i]), tees: []};
+  const home = m.home, away = swap ? m.a : m.b;
+  return capBar(capMatch({home_team: home, away_team: away}, ctx, S));
+}
 function vCard(mid){
   const m = D.matches.find(x => x.id === mid); if (!m) return '';
   const A = tm(m.a), B = tm(m.b), f = fac(m.fac); if (!A || !B || !f) return '';
@@ -1367,6 +1377,7 @@ function vCard(mid){
       `<td>${r ? esc(r.label) : ''}</td></tr>`;
   }).join('');
   return `<div class="card"><h3>Scorekarte: ${tn(m.a)} vs ${tn(m.b)}</h3>
+  ${barD(m)}
   ${distUI(m)}
   ${vTermin(m)}
   ${lineupUI(m)}
@@ -1408,7 +1419,8 @@ function vTab(){
     const t = rankGroup(g);
     return `<div class="card"><h3>${g.name}</h3><table><tr><th>#</th><th>Team</th><th>Gespielt</th><th>Siege</th><th>Punkte</th><th>Löcher-Differenz</th><th>Gew. Löcher</th></tr>
     ${t.map((x,i) => `<tr><td>${i+1}</td><td>${tn(x.id)}</td><td>${x.pl}</td><td>${x.w}</td><td>${x.pts}</td><td>${x.margin>0?'+':''}${x.margin}</td><td>${x.hw}</td></tr>`).join('')}</table>
-    <p class="muted">Sieg 3, geteilt 1, Niederlage 0. Rangfolge: Punkte, Löcher-Differenz, gewonnene Löcher. Die Gruppensieger sind für das Finale qualifiziert (siehe Finalqualifikation im Spielplan).</p></div>`;
+    <p class="muted">Sieg 3, geteilt 1, Niederlage 0. Rangfolge: Punkte, Löcher-Differenz, gewonnene Löcher. Die Gruppensieger sind für das Finale qualifiziert (siehe Finalqualifikation im Spielplan).</p>
+    ${D.matches.filter(m => m.group === g.id && confirmedM(m)).map(m => barD(m)).join('')}</div>`;
   }).join('');
 }
 
