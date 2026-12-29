@@ -1,0 +1,7 @@
+# Upload-Kopie (wird aus dem Projekt neu erzeugt)
+upload/
+# Lokale Datenbanken und Testdateien
+*.db
+*.db-wal
+*.db-shm
+*.log

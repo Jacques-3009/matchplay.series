@@ -1,0 +1,16 @@
+{
+  "name": "Golf Absolute Matchplay Series 2027",
+  "short_name": "Matchplay 2027",
+  "description": "Matchplay-Serie Golf Absolute 2027: Teams, Gruppen, Scorekarten, Terminfindung.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f1e8",
+  "theme_color": "#003266",
+  "icons": [
+    { "src": "matchplay-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "matchplay-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

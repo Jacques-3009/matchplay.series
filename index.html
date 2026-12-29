@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#003266">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Matchplay 2027">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="matchplay-icon-192.png">
+<link rel="apple-touch-icon" href="matchplay-apple-touch-icon.png">
+<title>Golf Absolute Matchplay Series – Race to Marrakesch 2027</title>
+<style>
+:root{
+  /* Golf Absolute (Logo): Schwarz, Rot, Gold */
+  --ga-schwarz:#111111; --ga-rot:#d7262e; --ga-gold:#b89f62;
+  /* TEMA Golf CI */
+  --tema-himmel:#003266; --tema-gras:#84be57; --tema-wasser:#82d0f5; --tema-sand:#eae1c8; --tema-stein:#b6c0c5;
+  --tema-sand-2:#f4f1e8; --tema-stein-2:#e3e9ec;
+  /* Marrakesch-Akzent (Ocker, wie die Sterne im TEMA-Reiseteil) */
+  --marok:#c9a13b;
+}
+body{font-family:system-ui,"Segoe UI",Arial,sans-serif;margin:0;background:var(--tema-sand-2);color:var(--ga-schwarz)}
+header{background:linear-gradient(120deg,var(--tema-himmel) 0%,#0b4a85 60%,var(--tema-wasser) 140%);color:#fff;padding:14px 20px;border-bottom:0}
+header::after{content:'';display:block;height:5px;margin:12px -20px -14px;background:linear-gradient(90deg,var(--ga-rot) 0 40%,var(--marok) 40% 60%,var(--tema-gras) 60% 100%)}
+header h1{margin:0;font-size:20px;letter-spacing:.2px}
+header p{margin:4px 0 0;font-size:13px;color:var(--tema-wasser)}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 12px;background:var(--tema-stein-2);border-bottom:1px solid var(--tema-stein)}
+nav button{border:0;padding:8px 12px;border-radius:6px;background:#fff;color:var(--tema-himmel);cursor:pointer;font-size:14px}
+nav button.on{background:var(--tema-himmel);color:#fff;box-shadow:inset 0 -3px 0 var(--ga-rot)}
+main{padding:16px;max-width:1150px;margin:auto}
+table{border-collapse:collapse;width:100%;background:#fff;margin:8px 0}
+th,td{border:1px solid var(--tema-stein);padding:5px 7px;text-align:left;font-size:14px;vertical-align:middle}
+th{background:var(--tema-sand);color:var(--tema-himmel)}
+input,select,textarea{padding:5px;font-size:14px;border:1px solid var(--tema-stein);border-radius:4px}
+input.s{width:64px;text-align:center}
+.btn{background:var(--tema-himmel);color:#fff;border:0;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:14px}
+.btn:hover{background:#0b4a85}
+.btn:disabled{background:var(--tema-stein);cursor:not-allowed}
+.btn.r{background:var(--ga-rot)}
+.btn.r:hover{background:#b51e25}
+.card{background:#fff;padding:12px 14px;border-radius:10px;margin:10px 0;box-shadow:0 1px 2px rgba(0,50,102,.06),0 6px 20px rgba(0,50,102,.08);border-left:4px solid var(--tema-gras)}
+.card h3{color:var(--tema-himmel);margin:4px 0 8px}
+.muted{color:#4d5c66;font-size:13px}
+.win{color:#2f6b1e;font-weight:700}
+footer{max-width:1150px;margin:auto;padding:0 16px 24px;font-size:12px;color:#4d5c66}</style>
+</head>
+<body>
+<header>
+  <button onclick="sessionStorage.setItem('aktMsg','1');location.href=location.pathname+'?v='+Date.now()" title="Lädt die neueste Version der App vom Server. Die Daten im Browser bleiben erhalten." style="float:right;margin-top:4px;background:#fff;color:#003266;border:1px solid #b6c0c5;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer">Aktualisieren</button>
+  <h1>Golf Absolute Matchplay Series – Race to Marrakesch 2027</h1>
+  <p>Golf Absolute Matchplay Series 2027 · Regelwerk Stand 16.11.2026 · 2er-Teams · 7 Gruppen (6 × 3, 1 × 2) · Vierball netto, 90 % WHS</p>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<footer>Regelbasis: Golf Absolute Matchplay Series 2027, Regelwerk Stand 16.11.2026. Die Daten liegen im Browser; Sicherung über „Sicherung“. · <a href="#" onclick="go('impressum');return false">Impressum</a> · <a href="#" onclick="go('datenschutz');return false">Datenschutz</a> · <a href="#" onclick="go('nutzung');return false">Nutzungsbedingungen</a></footer>
+
+<script>
+const KEY = 'gaMatchplay2027';
+const TABS = [['anlagen','Anlagen'],['spieler','Spieler'],['teams','Teams & Gruppen'],['plan','Spielplan & Scorekarten'],['tabelle','Tabelle'],['regeln','Regelwerk'],['finale','Finale 2027'],['kalk','Kalkulation'],['sicherung','Sicherung']];
+// Werte aus FOREMAT (Herren Gelb, 18 Loch). Ohne Eintrag: Platzhalter und Hinweis.
+const FAC = [
+  {name:'Golfpark Trages (Freigericht)', note:'Daten fehlen'},
+  {name:'Golfpark Bachgrund (Büttelborn-Worfelden)', note:'Daten fehlen'},
+  {name:'Kiawah Golfpark Riedstadt', fid:'MEB9NV33', par:72, cr:71.3, slope:124, si:[5,9,13,1,11,17,15,3,7,10,8,6,12,18,2,16,4,14], note:'Herren Gelb'},
+  {name:'Golfresort Gernsheim', par:72, cr:68.9, slope:120, si:[13,17,3,15,11,1,7,5,9,12,4,6,14,8,18,16,2,10], note:'Parkland 1–18, Herren Gelb'},
+  {name:'Golfpark Biblis-Wattenheim', par:73, cr:71.6, slope:135, si:[5,15,7,9,11,1,3,17,13,16,4,2,14,6,8,12,10,18], note:'Kombination A+B, Herren Gelb'},
+  {name:'Golfclub Mannheim', note:'Daten fehlen'},
+  {name:'Golfclub Deutsche Weinstraße (Dackenheim)', par:70, cr:68.2, slope:128, note:'A+B, Herren Gelb; Stroke Index fehlt'},
+  {name:'Golfanlage Landgut Dreihof (Landau-Essingen)', note:'Daten fehlen'},
+  {name:'Golfpark Karlsruhe Gut Batzenhof', note:'Nur 9-Loch-Daten vorhanden, 18 Loch fehlt'},
+  {name:'Wendelinus Golfpark St. Wendel', note:'Daten fehlen'}
+];
+
+function defaults(){
+  return {
+    facilities: FAC.map((x,i)=>({id:'f'+i, name:x.name, par:x.par??72, cr:x.cr??72, slope:x.slope??113, si:x.si??[...Array(18)].map((_,k)=>k+1), note:x.note||'', fid:x.fid||'', tees:x.tees||[], tee:0})),
+    players: [], teams: [], groups: [], matches: [], scores: {}, fin: {fac:'', teams:[], sc:{}, edit:null, rep:{}},
+    kalk: {start:196, runden:3, platz:0, finale:0, sponsor:0, fixed:[{n:'Preisgeld', e:0}, {n:'Organisation, Druck, Versand', e:0}, {n:'Werbung', e:0}, {n:'Finale Marrakesch (Organisation)', e:0}]},
+    pct: 90, tab: 'anlagen', open: null
+  };
+}
+function load(){
+  try { return Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)) || {}); }
+  catch(e){ return defaults(); }
+}
+let D = load();
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(D)); }
+  catch (e){ alert('Browser-Speicher voll. Bitte Fotos entfernen oder die Sicherung exportieren.'); }
+}
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fac = id => D.facilities.find(f => f.id === id);
+const pl  = id => D.players.find(p => p.id === id);
+const tm  = id => D.teams.find(t => t.id === id);
+const tn  = id => esc(tm(id)?.name || '?');
+const nm  = id => esc(pl(id)?.name || '?');
+const uid = () => Math.random().toString(36).slice(2, 9);
+const num = v => +String(v).replace(',', '.');
+
+// Golf Absolute Matchplay Series 2027, Regelwerk Punkt 3
+// Kaufmännisch runden (0,5 weg von null)
+function rnd(x){ return Math.sign(x) * Math.round(Math.abs(x)); }
+// Schritt 2: Aktivitätsabzug. Wer in 12 Monaten mind. 5 Turnierrunden hat: kein Abzug.
+// Sonst je Runde unter 8 (24 Monate) 1,0, höchstens 6,0.
+function deduction(p){
+  const n12 = p.r12 || 0, n24 = Math.max(p.r24 || 0, n12);
+  if (n12 >= 5) return 0;
+  return Math.min(6, Math.max(0, 8 - n24));
+}
+// Schritt 1 (Deckel 36 nach oben, kein Deckel nach unten) und Schritt 2 (nach dem Deckel)
+function effIndex(p){ return Math.min(p.hcp, 36) - deduction(p); }
+// Schritt 3: Spielvorgabe für den Abschlag
+function courseHcp(p, f){ return rnd(effIndex(p) * f.slope / 113 + (f.cr - f.par)); }
+// Schritt 4: 90 % der Spielvorgabe, kaufmännisch gerundet
+function playHcp(p, f){ return rnd(0.9 * courseHcp(p, f)); }
+// Schritt 4: Der beste Spieler des Matches spielt von 0, die anderen bekommen die Differenz
+// Aufstellung je Match: standardmäßig die zwei Teamspieler, sonst gewählte Ersatzspieler
+function lineupOf(m, tid){ return (m.lineup && m.lineup[tid]) || (tm(tid)?.p || []); }
+function setLineup(mid, tid, idx, pid){
+  const m = D.matches.find(x => x.id === mid);
+  const arr = lineupOf(m, tid).slice(); arr[idx] = pid;
+  if (new Set(arr).size !== arr.length){ alert('Ein Spieler kann nicht zweimal im selben Team spielen.'); render(); return; }
+  m.lineup = m.lineup || {}; m.lineup[tid] = arr; save(); render();
+}
+function lineupUI(m){
+  return [m.a, m.b].map(tid => {
+    const t = tm(tid); if (!t) return '';
+    const cur = lineupOf(m, tid);
+    const selects = [0, 1].map(i => {
+      const opts = [...t.p, ...(t.subs || [])].map(id => `<option value="${id}" ${id === cur[i] ? 'selected' : ''}>${nm(id)}${t.p.includes(id) ? '' : ' (Ersatz)'}</option>`).join('');
+      return `<select onchange="setLineup('${m.id}','${tid}',${i},this.value)">${opts}</select>`;
+    }).join(' ');
+    return `<p><b>${esc(t.name)}</b>: ${selects}</p>`;
+  }).join('');
+}
+function addSub(tid){
+  const t = tm(tid), pid = $('#sub_' + tid).value;
+  if (!pid) return;
+  t.subs = t.subs || [];
+  if (t.subs.length >= 2){ alert('Pro Team sind höchstens zwei verschiedene Ersatzspieler erlaubt (Regelwerk Punkt 4).'); return; }
+  t.subs.push(pid); save(); render();
+}
+function delSub(tid, pid){ const t = tm(tid); t.subs = (t.subs || []).filter(x => x !== pid); save(); render(); }
+function matchPH(m){
+  const f = fac(m.fac), A = tm(m.a), B = tm(m.b);
+  if (!f || !A || !B) return null;
+  const ph = [...lineupOf(m, A.id), ...lineupOf(m, B.id)].map(id => { const p = pl(id); return p ? playHcp(p, f) : 0; });
+  const mn = Math.min(...ph);
+  return ph.map(x => x - mn);
+}
+// Vorgabeschläge auf Loch h (0-basiert) nach Stroke Index
+function strokes(ph, h, f){ if (ph <= 0) return 0; return Math.floor(ph / 18) + (f.si[h] <= ph % 18 ? 1 : 0); }
+// Loch-Index (0–17) für Runde (h 0–17) bzw. Stechen (h 18–35): die 18 Löcher in Stroke-Index-Reihenfolge
+function holeIdx(f, h){
+  if (h < 18) return h;
+  return [...Array(18).keys()].sort((a, b) => f.si[a] - f.si[b])[h - 18];
+}
+
+// Matchstand eines Matches (Vierer-Bestball Netto: das bessere Netto-Ergebnis je Team zählt)
+function mstate(m){
+  const f = fac(m.fac), A = tm(m.a), B = tm(m.b);
+  if (!f || !A || !B) return {rows:[], done:false, text:'Team oder Anlage fehlt', winner:null, up:0, holesA:0, holesB:0, played:0, extraRows:0};
+  // Entscheidung von Golf Absolute (Widerspruch) hat Vorrang vor den eingetragenen Scores
+  if (m.decision){
+    const w = m.decision.winner;
+    const txt = w === 'h' ? 'geteilt (Entscheidung Golf Absolute)' : `${w === 'a' ? A.name : B.name} gewinnt (Entscheidung Golf Absolute)`;
+    return {rows:[], done:true, text:txt, winner:w, up:w === 'a' ? 1 : w === 'b' ? -1 : 0, holesA:0, holesB:0, played:0, extraRows:0};
+  }
+  // Frist abgelaufen ohne Ergebnis: gewertet wird 3&2 (Regelwerk Punkt 6)
+  if (m.forfeit && !Object.keys(D.scores[m.id] || {}).length){
+    const w = m.forfeit === m.a ? 'a' : 'b';
+    return {rows:[], done:true, text:`${w === 'a' ? A.name : B.name} gewinnt 3&2 (Frist)`, winner:w, up:w === 'a' ? 3 : -3, holesA:0, holesB:0, played:0, extraRows:0};
+  }
+  const ph = matchPH(m);
+  const sc = D.scores[m.id] || {};
+  // Löcher 1–18 normal, ab Index 18 das Stechen (K.-o., Vorgabe nach SI wie in der Runde)
+  const rows = [];
+  for (let h = 0; h < 36; h++){
+    const s = sc[h];
+    if (!s || s.some(x => x == null)) { rows.push(null); continue; }
+    const hi = holeIdx(f, h);
+    const n = s.map((g, i) => g - strokes(ph[i], hi, f));
+    const na = Math.min(n[0], n[1]), nb = Math.min(n[2], n[3]);
+    const r = na < nb ? 'a' : nb < na ? 'b' : 'h';
+    const label = r === 'h' ? `halbiert (${na})` : `${r === 'a' ? A.name : B.name} gewinnt (${Math.min(na, nb)})`;
+    rows.push({na, nb, r, label});
+  }
+  let up = 0, played = 0, hA = 0, hB = 0, decided = null, sdHole = null;
+  for (let h = 0; h < 36; h++){
+    const r = rows[h]; if (!r) break;
+    if (h >= 18 && !m.ko) break;
+    played = h + 1;
+    if (r.r === 'a'){ up++; if (h < 18) hA++; } else if (r.r === 'b'){ up--; if (h < 18) hB++; }
+    if (h < 18){
+      if (played < 18 && Math.abs(up) > 18 - played){ decided = played; break; }
+      if (played === 18 && up !== 0){ decided = 18; break; }
+    } else if (r.r !== 'h'){ decided = played; sdHole = played; break; }
+  }
+  const done = decided !== null || (!m.ko && played === 18);
+  const side = up > 0 ? A.name : B.name;
+  const lead = Math.abs(up);
+  let text;
+  if (sdHole) text = `${side} gewinnt nach Stechen (Stechen-Loch ${sdHole - 18})`;
+  else if (decided === 18) text = `${side} gewinnt ${lead} UP`;
+  else if (decided) text = `${side} gewinnt ${lead}&${18 - decided}`;
+  else if (played === 0) text = 'nicht gestartet';
+  else if (played === 18 && !m.ko) text = 'geteilt (AS)';
+  else if (played >= 18) text = 'AS nach 18 Loch, Stechen';
+  else text = `${up === 0 ? 'AS' : side + ' ' + lead + ' UP'} nach ${played} Loch`;
+  // Im K.-o. zusätzliche Stechen-Zeilen anzeigen, solange das Match nach 18 Löchern offen ist
+  const extraRows = m.ko && played >= 18 && decided !== 18 ? Math.min(18, played - 17) : 0;
+  return {rows, done, text, winner: done ? (up > 0 ? 'a' : up < 0 ? 'b' : 'h') : null, up, holesA: hA, holesB: hB, played, extraRows};
+}
+
+function go(t){ D.tab = t; D.open = null; save(); render(); }
+
+/* ---------- Rollen: Spieler (Ansicht) und Admin (mit PIN) ---------- */
+// Hinweis: Ohne Server ist der PIN nur eine Sperre im Browser, kein echter Schutz.
+const ADMIN_PIN = '30091967';
+const PLAYER_TABS = ['tabelle','plan','regeln','finale','impressum','datenschutz'];
+function visibleTabs(){
+  if (D.role === 'admin') return TABS;
+  return TABS.filter(([k]) => PLAYER_TABS.includes(k));
+}
+// Seiten, die nur über Links (Fußzeile) erreichbar sind und nicht im Menü stehen
+const LEGAL_PAGES = ['impressum','datenschutz','nutzung'];
+function tabOk(k){ return visibleTabs().some(([t]) => t === k) || LEGAL_PAGES.includes(k); }
+function setRole(r){
+  if (r === 'admin'){
+    const p = prompt('Admin-PIN eingeben:');
+    if (p === null) return;
+    if (p !== ADMIN_PIN){ alert('Falscher PIN.'); return; }
+  }
+  D.role = r;
+  if (!tabOk(D.tab)) D.tab = 'tabelle';
+  D.open = null; save(); render();
+}
+
+function render(){
+  autoConfirm();
+  // Auf dem eigenen Rechner (localhost) startet die App einmal in der Admin-Ansicht; im Netz bleibt es bei der Spieleransicht
+  if (!D.devInit){ D.devInit = true; D.role = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'admin' : 'spieler'; save(); }
+  if (!D.role) D.role = 'spieler';
+  if (!tabOk(D.tab)) D.tab = 'tabelle';
+  $('#nav').innerHTML = visibleTabs().map(([k,l]) => `<button class="${D.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')
+    + `<button style="background:#fff;color:#4d5c66;border:1px solid #b6c0c5" onclick="setRole('${D.role==='admin'?'spieler':'admin'}')">${D.role==='admin'?'Zur Spieleransicht':'Admin-Ansicht'}</button>`;
+  const views = {anlagen:vAnl, spieler:vSp, teams:vTeams, plan:vPlan, tabelle:vTab, finale:vFinale, regeln:vRegeln, kalk:vKalk, sicherung:vSi, impressum:vImpressum, datenschutz:vDatenschutz, nutzung:vNutzung};
+  $('#main').innerHTML = views[D.tab]();
+  if (sessionStorage.getItem('aktMsg')){ sessionStorage.removeItem('aktMsg'); setTimeout(() => alert('Aktualisiert: Die neueste Version der App ist geladen. Deine Daten sind unverändert.'), 300); }
+}
+
+/* ---------- Anlagen ---------- */
+function vAnl(){
+  return `<div class="card"><h3>Anlagen (Par, CR, Slope, Stroke Index)</h3>
+  <p class="muted">Werte bitte aus den offiziellen Scorekarten übernehmen. Die Vorgaben sind Platzhalter (Par 72, CR 72, Slope 113, Index 1–18).</p>
+  <p>Aus FOREMAT: Datei <b>anlagen-export.json</b> (erzeugt mit <code>export_foremat.py</code>) hier laden: <input type="file" accept=".json" onchange="impAnl(this.files[0])"></p>
+  <table><tr><th>Anlage</th><th>Par</th><th>CR</th><th>Slope</th><th>Stroke Index Loch 1–18 (kommagetrennt)</th></tr>
+  ${D.facilities.map(f => `<tr><td>${esc(f.name)}${f.note?` <b style="color:#9b2c2c">(${esc(f.note)})</b>`:''}<br>PLZ <input class="s" style="width:80px" value="${esc(f.plz || '')}" onchange="fplz('${f.id}',this.value)">${f.tees && f.tees.length ? `<br><select onchange="setTee('${f.id}',this.value)">${f.tees.map((t,i) => `<option value="${i}" ${i===f.tee?'selected':''}>${esc(t.name)} ${esc(t.gender)} · CR ${t.cr} / Slope ${t.slope}</option>`).join('')}</select>` : ''}<br><button class="btn r" onclick="delFac('${f.id}')">Anlage löschen</button></td>
+    <td><input class="s" type="number" value="${f.par}" onchange="fu('${f.id}','par',this.value)"></td>
+    <td><input class="s" type="number" step="0.1" value="${f.cr}" onchange="fu('${f.id}','cr',this.value)"></td>
+    <td><input class="s" type="number" value="${f.slope}" onchange="fu('${f.id}','slope',this.value)"></td>
+    <td><input value="${f.si.join(',')}" style="width:340px" onchange="fsi('${f.id}',this.value)"></td></tr>`).join('')}
+  </table>
+  <p class="muted">Vorgabe nach Golf Absolute Regelwerk 2027: Deckel 36, Aktivitätsabzug, 90 % WHS. Fest eingestellt.</p></div>`;
+}
+// Abschlag wählen: setzt CR, Slope und Par des Platzes
+function setTee(id, idx){
+  const f = fac(id), t = f.tees[idx]; if (!t) return;
+  f.tee = +idx; f.cr = t.cr; f.slope = t.slope; f.par = t.par ?? f.par; save(); render();
+}
+// Standard-Abschlag: Herren Gelb, sonst erster Herren-Abschlag, sonst der erste
+function pickTee(tees){
+  let i = tees.findIndex(t => t.gender === 'M' && /gelb/i.test(t.name));
+  if (i < 0) i = tees.findIndex(t => t.gender === 'M');
+  return i < 0 ? 0 : i;
+}
+// FOREMAT-Export laden: vorhandene Anlagen über die FOREMAT-ID aktualisieren, neue anlegen
+function impAnl(file){
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      let add = 0, upd = 0;
+      for (const c of data.courses || []){
+        const f = D.facilities.find(x => x.fid && x.fid === c.forematId) || D.facilities.find(x => x.name === c.name);
+        const ti = pickTee(c.tees || []);
+        const t = (c.tees || [])[ti] || {};
+        // Zwei Formate: Zahl bei holes (export_foremat.py) oder Liste mit Loch-Objekten (FOREMAT-Download)
+        const holeList = Array.isArray(c.holes) ? c.holes : null;
+        const nHoles = holeList ? holeList.length : (Number(c.holes) || 0);
+        const si = Array.isArray(c.si) ? c.si : (holeList ? holeList.map(h => h.si) : null);
+        const sumPar = holeList ? holeList.reduce((s, h) => s + (Number(h.par) || 0), 0) : 0;
+        const full = nHoles === 18 && Array.isArray(si) && si.length === 18 && si.every(x => Number.isFinite(+x));
+        const vals = { fid: c.forematId, tees: c.tees || [], tee: ti, cr: t.cr ?? 72, slope: t.slope ?? 113, par: t.par ?? c.par ?? (sumPar || 72),
+          note: full ? '' : `${nHoles} Loch, unvollständig` };
+        if (full) vals.si = si.map(Number);
+        if (f){ Object.assign(f, vals); upd++; }
+        else { D.facilities.push({id: 'f' + uid(), name: c.name, si: [...Array(18)].map((_, k) => k + 1), ...vals}); add++; }
+      }
+      save(); render(); alert(`Anlagen importiert: ${add} neu, ${upd} aktualisiert.`);
+    } catch (e){ alert('Datei ungültig.'); }
+  };
+  r.readAsText(file);
+}
+function fu(id, k, v){ fac(id)[k] = num(v); save(); render(); }
+function fsi(id, v){
+  const a = v.split(/[,; ]+/).map(Number).filter(x => x > 0);
+  if (a.length !== 18 || new Set(a).size !== 18 || Math.max(...a) > 18){ alert('Stroke Index: 18 verschiedene Zahlen von 1 bis 18 eingeben.'); return; }
+  fac(id).si = a; save(); render();
+}
+
+/* ---------- Spieler ---------- */
+function vSp(){
+  return `<div class="card"><h3>Spieler</h3>
+  <p class="muted">Name, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
+  <input id="pn" placeholder="Name"> <input id="ph" class="s" placeholder="HCP"> <input id="pr12" class="s" placeholder="Runden 12 Mon."> <input id="pr24" class="s" placeholder="Runden 24 Mon.">
+  <select id="pf">${D.facilities.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
+  <button class="btn" onclick="addP()">Hinzufügen</button>
+  <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Name;HCP;Anlage)</summary>
+  <textarea id="pbulk" rows="6" style="width:100%"></textarea>
+  <p><button class="btn" onclick="bulkP()">Importieren</button></p></details></div>
+  <div class="card"><table><tr><th>Name</th><th>HCP-Index</th><th>Runden 12 / 24 Mon.</th><th>Index nach Deckel/Abzug</th><th>Heimatanlage</th><th></th></tr>
+  ${D.players.map(p => { const f = fac(p.facId); return `<tr><td>${esc(p.name)}</td><td>${p.hcp}</td><td>${p.r12||0} / ${p.r24||0}</td><td>${effIndex(p)}</td><td>${esc(f?.name||'')}</td><td><button class="btn r" onclick="delP('${p.id}')">Entfernen</button></td></tr>`; }).join('')}
+  </table><p class="muted">${D.players.length} Spieler</p></div>`;
+}
+function addP(){
+  const n = $('#pn').value.trim(); if (!n) return;
+  D.players.push({id:uid(), name:n, hcp:num($('#ph').value)||0, r12:+$('#pr12').value||0, r24:+$('#pr24').value||0, facId:$('#pf').value});
+  save(); render();
+}
+function bulkP(){
+  const lines = $('#pbulk').value.split('\n').map(l => l.trim()).filter(Boolean);
+  for (const line of lines){
+    const [name, hcp, anl] = line.split(';').map(s => s?.trim());
+    if (!name) continue;
+    const f = D.facilities.find(x => anl && x.name.toLowerCase().includes(anl.toLowerCase())) || D.facilities[0];
+    D.players.push({id:uid(), name, hcp:num(hcp)||0, facId:f.id});
+  }
+  save(); render();
+}
+function delP(id){
+  if (!confirm('Spieler entfernen? Ein eventuelles Team wird ebenfalls gelöscht.')) return;
+  D.players = D.players.filter(p => p.id !== id);
+  D.teams = D.teams.filter(t => !t.p.includes(id));
+  D.teams.forEach(t => { t.subs = (t.subs || []).filter(x => x !== id); });
+  save(); render();
+}
+
+/* ---------- Teams & Gruppen ---------- */
+function vTeams(){
+  const used = new Set(D.teams.flatMap(t => [...t.p, ...(t.subs || [])]));
+  const free = D.players.filter(p => !used.has(p.id));
+  const opts = free.map(p => `<option value="${p.id}">${esc(p.name)} (${p.hcp})</option>`).join('');
+  return `<div class="card"><h3>2er-Teams</h3>
+  <p class="muted">${free.length} Spieler ohne Team. Jeder Spieler gehört nur zu einem Team.</p>
+  <select id="t1">${opts}</select> <select id="t2">${opts}</select>
+  <input id="tn" placeholder="Teamname (optional)"> <input id="tplz" class="s" maxlength="5" placeholder="PLZ Captain"> <button class="btn" onclick="addT()">Team bilden</button></div>
+  <div class="card"><table><tr><th>Team</th><th>Spieler</th><th></th></tr>
+  ${D.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span>
+    <br><span class="muted">Ersatz (max. 2):</span> ${(t.subs || []).map(id => `${nm(id)} <button class="btn r" onclick="delSub('${t.id}','${id}')">×</button>`).join(', ') || '–'}
+    ${(t.subs || []).length < 2 ? `<br><select id="sub_${t.id}">${free.map(p => `<option value="${p.id}">${esc(p.name)} (${p.hcp})</option>`).join('')}</select> <button class="btn" onclick="addSub('${t.id}')">Ersatz eintragen</button>` : ''}</td>
+    <td><button class="btn r" onclick="delT('${t.id}')">Entfernen</button></td></tr>`).join('')}
+  </table><p class="muted">${D.teams.length} Teams</p>
+  <h3>Gruppen</h3><p class="muted">Phase 2: 20 Teams (10 Club-Gewinner, 10 Club-Verlierer) in 7 Gruppen: 6 Gruppen mit je 3 Teams (3 Matches) und 1 Gruppe mit 2 Teams (1 Match). Aktuell: ${D.groups.length} Gruppen.</p>
+  <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}`;
+}
+function addT(){
+  const a = $('#t1').value, b = $('#t2').value;
+  if (!a || !b || a === b){ alert('Zwei verschiedene freie Spieler wählen.'); return; }
+  const plz = $('#tplz').value.trim();
+  if (!/^\d{5}$/.test(plz)){ alert('Bitte die fünfstellige PLZ des Captains angeben (Pflicht bei der Anmeldung).'); return; }
+  const name = $('#tn').value.trim() || `${pl(a).name} / ${pl(b).name}`;
+  D.teams.push({id:uid(), name, p:[a,b], plz}); save(); render();
+}
+function delT(id){
+  if (!confirm('Team entfernen? Vorhandene Gruppen, Matches und Ergebnisse werden zurückgesetzt.')) return;
+  D.teams = D.teams.filter(t => t.id !== id); resetG(true);
+}
+function resetG(silent){
+  if (!silent && !confirm('Gruppen, Matches und alle Ergebnisse löschen?')) return;
+  D.groups = []; D.matches = []; D.scores = {}; D.open = null; save(); render();
+}
+function draw(){
+  const ids = D.teams.map(t => t.id);
+  if (ids.length < 2){ alert('Für eine Gruppe braucht es mindestens 2 Teams.'); return; }
+  if (D.matches.length && !confirm('Vorhandene Gruppen, Matches und Ergebnisse werden ersetzt. Fortfahren?')) return;
+  for (let i = ids.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  D.groups = []; D.matches = []; D.scores = {}; D.open = null;
+  const fid = D.facilities[0].id;
+  // Gruppenphase: Teams gleichmäßig auf ceil(n/3) Gruppen verteilt, höchstens 3 Teams je Gruppe
+  // (20 Teams = 6 × 3 + 1 × 2 = 7 Gruppen). Jede Gruppe spielt jeder gegen jeden.
+  const n = ids.length, gCount = Math.ceil(n / 3), base = Math.floor(n / gCount), extra = n - base * gCount;
+  let pos = 0;
+  for (let k = 0; k < gCount; k++){
+    const size = base + (k < extra ? 1 : 0);
+    const t = ids.slice(pos, pos + size), gid = 'g' + (k + 1);
+    pos += size;
+    D.groups.push({id:gid, name:'Gruppe ' + (k + 1), teams:t});
+    for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++)
+      D.matches.push({id:uid(), group:gid, a:t[i], b:t[j], fac:fid});
+  }
+  D.groups.forEach(g => assignHomes(g.id));
+  save(); render();
+}
+
+// Gruppenphase (Regelwerk 5): Heimrecht ausgeglichen verteilen, jedes Team hat 1 oder 2 Heimspiele.
+// Gleichstand im Zählen: das Match wird dem Team mit weniger Heimspielen zugeordnet, sonst dem ersten.
+function assignHomes(gid){
+  const cnt = {};
+  D.matches.filter(m => m.group === gid).forEach(m => {
+    const ca = cnt[m.a] || 0, cb = cnt[m.b] || 0;
+    m.home = ca < cb ? m.a : cb < ca ? m.b : m.a;
+    cnt[m.home] = (cnt[m.home] || 0) + 1;
+  });
+}
+
+/* ---------- Spielplan & Scorekarten ---------- */
+function vPlan(){
+  if (!D.groups.length) return '<div class="card">Noch keine Gruppen. Zuerst unter „Teams &amp; Gruppen“ auslosen.</div>';
+  return zeitraumUI() + D.groups.map(g => `<div class="card"><h3>${g.name}</h3>
+  <table><tr><th>Match</th><th>Anlage</th><th>Stand</th><th></th></tr>
+  ${D.matches.filter(m => m.group === g.id).map(m => { const s = mstate(m); return `<tr>
+    <td>${vs(m)}</td>
+    <td><select onchange="setFac('${m.id}',this.value)">${D.facilities.map(f => `<option value="${f.id}" ${f.id===m.fac?'selected':''}>${esc(f.name)}</option>`).join('')}</select></td>
+    <td class="${s.done?'win':''}">${esc(s.text)}</td>
+    <td><button class="btn" onclick="openM('${m.id}')">Scorekarte</button></td></tr>`; }).join('')}
+  </table></div>`).join('') + vFinalQual() + (D.open ? vCard(D.open) : '');
+}
+/* ---------- Finalqualifikation (Phase 2 → Finale Marrakesch) ---------- */
+// Gruppensieger sind qualifiziert. Der beste Gruppenzweite kommt aus den Dreiergruppen.
+// Vergleich über alle Gruppen: Punkte, Löcher-Differenz, gewonnene Löcher, danach alphabetisch.
+// Ein Gleichstand nach allen Kriterien wird per Stechen entschieden (manuell, nicht in der App).
+function finalQual(){
+  const out = {done: D.matches.length > 0 && D.matches.every(m => mstate(m).done), winners: [], seconds: [], best: null};
+  D.groups.forEach(g => {
+    const t = rankGroup(g);
+    if (t[0]) out.winners.push(t[0]);
+    if (g.teams.length === 3 && t[1]) out.seconds.push(t[1]);
+  });
+  out.seconds.sort(cmpRows);
+  out.best = out.done && out.seconds.length ? out.seconds[0] : null;
+  return out;
+}
+function vFinalQual(){
+  if (!D.groups.length) return '';
+  const q = finalQual();
+  const rows = q.seconds.map((x, i) => `<tr><td>${i + 1}</td><td>${tn(x.id)}</td><td>${x.pts}</td><td>${x.margin > 0 ? '+' : ''}${x.margin}</td><td>${x.hw}</td><td>${x.id === (q.best && q.best.id) ? '<b>qualifiziert</b>' : ''}</td></tr>`).join('');
+  return `<div class="card"><h3>Finalqualifikation Marrakesch</h3>
+  <p class="muted">${q.done ? 'Alle Gruppenspiele beendet.' : 'Noch nicht alle Gruppenspiele beendet. Die Qualifikation steht erst fest, wenn alle Matches gewertet sind.'}</p>
+  <p><b>Gruppensieger (${q.winners.length}):</b> ${q.winners.map(x => tn(x.id)).join(', ') || '–'}</p>
+  <p><b>Bester Gruppenzweiter:</b> ${q.best ? tn(q.best.id) : 'noch offen'}</p>
+  <table><tr><th>#</th><th>Zweiter (Dreiergruppen)</th><th>Punkte</th><th>Löcher-Differenz</th><th>Gew. Löcher</th><th></th></tr>${rows}</table>
+  <p class="muted">Finalfeld: 7 Gruppensieger und der beste Gruppenzweite = 8 Teams, 16 Personen. Die Zweiergruppe hat keinen Zweiten, der sich qualifizieren kann.</p></div>`;
+}
+// Matchpaarung mit Heimteam hervorgehoben (Heimteam wählt den Platz)
+function vs(m){
+  const h = m.home || m.a;
+  return `${h === m.a ? '<b>' + tn(m.a) + '</b>' : tn(m.a)} <span class="muted">vs</span> ${h === m.b ? '<b>' + tn(m.b) + '</b>' : tn(m.b)} <span class="muted">· Heim: ${tn(h)}</span>`;
+}
+// Regelwerk 5: Das Heimteam wählt den Platz, der Platz muss mindestens Par 70 haben.
+function setFac(mid, fid){
+  const f = fac(fid);
+  if (f && f.par < 70){ alert('Der Platz muss mindestens Par 70 haben (Regelwerk Punkt 5).'); render(); return; }
+  const m = D.matches.find(x => x.id === mid);
+  const vc = venueCheck(m, fid);
+  if (vc && !vc.ok && !confirm(`Die Captains liegen ${Math.round(vc.d)} km auseinander (Luftlinie). Der Platz ist ${Math.round(vc.da)} km vom einen und ${Math.round(vc.db)} km vom anderen entfernt. Der Unterschied soll höchstens 20 km sein (Regelwerk 5). Trotzdem wählen?`)){ render(); return; }
+  m.fac = fid; save(); render();
+}
+/* ---------- Postleitzahl und Entfernung (Regelwerk 5) ---------- */
+// PLZ → [lat, lon]. Wird aus einer Datei geladen und nicht im Browser gespeichert.
+let PLZ = null;
+function loadPLZ(file){
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { try { PLZ = JSON.parse(r.result); alert(`PLZ-Tabelle geladen: ${Object.keys(PLZ).length} Einträge.`); render(); } catch (e){ alert('Datei ungültig.'); } };
+  r.readAsText(file);
+}
+function plzCard(){
+  return `<div class="card"><b>PLZ-Tabelle für Entfernungen</b>: ${PLZ ? 'geladen (' + Object.keys(PLZ).length + ' Einträge)' : 'nicht geladen'}<br>
+  <input type="file" accept=".json" onchange="loadPLZ(this.files[0])"> <span class="muted">Datei plz-de.json, Format {"12345":[lat,lon], …}. Nach jedem Neuladen der Seite erneut laden.</span></div>`;
+}
+function fplz(id, v){ fac(id).plz = String(v).trim(); save(); render(); }
+// Anlage löschen: nur wenn keine Spiele oder das Finale sie noch verwenden
+function delFac(id){
+  const f = fac(id); if (!f) return;
+  if (D.facilities.length <= 1) return alert('Mindestens eine Anlage muss bleiben.');
+  const used = D.matches.some(m => m.fac === id) || D.fin.fac === id;
+  if (used) return alert(`"${f.name}" wird noch in Spielen oder im Finale verwendet und kann nicht gelöscht werden.`);
+  if (!confirm(`Anlage "${f.name}" wirklich löschen?`)) return;
+  D.facilities = D.facilities.filter(x => x.id !== id); save(); render();
+}
+// Luftlinie zwischen zwei PLZ (Haversine), in km
+function km(p1, p2){
+  const a = PLZ && PLZ[p1], b = PLZ && PLZ[p2];
+  if (!a || !b) return null;
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function captainKm(m){ const A = tm(m.a), B = tm(m.b); return A && B ? km(A.plz, B.plz) : null; }
+// Liegen die Captains über 150 km auseinander, darf der Platz höchstens 20 km Unterschied zwischen den Anfahrten haben
+function venueCheck(m, fid){
+  const d = captainKm(m), f = fac(fid), A = tm(m.a), B = tm(m.b);
+  if (d == null || d <= 150 || !f || !f.plz) return null;
+  const da = km(A.plz, f.plz), db = km(B.plz, f.plz);
+  if (da == null || db == null) return null;
+  return {ok: Math.abs(da - db) <= 20, da, db, d};
+}
+function distUI(m){
+  const d = captainKm(m);
+  if (d == null) return PLZ ? '<p class="muted">Entfernung: PLZ fehlt bei einem Team oder in der Tabelle.</p>' : '<p class="muted">Entfernung: PLZ-Tabelle nicht geladen.</p>';
+  return `<p>Entfernung der Captains: ${Math.round(d)} km Luftlinie${d > 150 ? ' · <b>Platz in der Mitte nötig</b> (Unterschied der Anfahrten höchstens 20 km)' : ''}</p>`;
+}
+function openM(mid){ D.open = mid; save(); render(); window.scrollTo(0, document.body.scrollHeight); }
+function closeM(){ D.open = null; save(); render(); }
+function sc(mid, h, i, v){
+  D.scores[mid] = D.scores[mid] || {};
+  const arr = D.scores[mid][h] || [null,null,null,null];
+  arr[i] = v === '' ? null : Math.round(num(v));
+  D.scores[mid][h] = arr; save(); render();
+}
+/* ---------- Terminfindung (Regelwerk Punkt 6) ---------- */
+function setZ(k, v){ D.zeitraum = D.zeitraum || {start:'', end:''}; D.zeitraum[k] = v; save(); render(); }
+function zeitraumUI(){
+  const z = D.zeitraum || {start:'', end:''};
+  return `<div class="card"><b>Zeitraum der Runde</b> (für die Terminfindung): <input type="date" value="${z.start}" onchange="setZ('start',this.value)"> bis <input type="date" value="${z.end}" onchange="setZ('end',this.value)">
+  <br><span class="muted">Jedes Team trägt in den ersten 7 Tagen mindestens 3 Terminvorschläge ein, davon 2 am Wochenende.</span></div>`;
+}
+function addDays(d, n){ const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
+function isWe(d){ const w = new Date(d + 'T12:00').getDay(); return w === 0 || w === 6; }
+function teamCheck(m, tid){
+  const z = D.zeitraum;
+  if (!z || !z.start) return `${tn(tid)}: Zeitraum fehlt`;
+  const end7 = addDays(z.start, 6);
+  const mine = (m.slots || []).filter(s => s.by === tid && s.date >= z.start && s.date <= end7);
+  const we = mine.filter(s => isWe(s.date)).length;
+  const ok = mine.length >= 3 && we >= 2;
+  return `${ok ? '✓' : '✗'} ${tn(tid)}: ${mine.length} Vorschläge in den ersten 7 Tagen, davon ${we} am Wochenende`;
+}
+function addSlot(mid){
+  const m = D.matches.find(x => x.id === mid);
+  const d = $('#sd_' + mid).value, t = $('#st_' + mid).value || '09:00', by = $('#sb_' + mid).value;
+  if (!d) return;
+  const z = D.zeitraum;
+  if (z && z.start && (d < z.start || d > z.end)){ alert('Der Termin liegt außerhalb des Zeitraums der Runde.'); return; }
+  m.slots = m.slots || []; m.slots.push({id:uid(), date:d, time:t, by}); save(); render();
+}
+function accSlot(mid, sid){
+  const m = D.matches.find(x => x.id === mid), s = (m.slots || []).find(x => x.id === sid);
+  m.fixed = {date:s.date, time:s.time, by:s.by}; save(); render();
+}
+function forfeitT(mid){
+  const m = D.matches.find(x => x.id === mid);
+  if (Object.keys(D.scores[m.id] || {}).length){ alert('Es gibt schon Ergebnisse.'); return; }
+  const ca = (m.slots || []).filter(s => s.by === m.a).length, cb = (m.slots || []).filter(s => s.by === m.b).length;
+  const txt = ca === cb ? 'Gleichstand: das Los entscheidet.' : `Das Team mit mehr Vorschlägen (${Math.max(ca, cb)} zu ${Math.min(ca, cb)}) gewinnt.`;
+  if (!confirm(`Frist abgelaufen, Wertung 3&2. ${txt} Fortfahren?`)) return;
+  m.forfeit = ca > cb ? m.a : cb > ca ? m.b : (Math.random() < 0.5 ? m.a : m.b);
+  save(); render();
+}
+function vTermin(m){
+  const slots = m.slots || [];
+  const rows = slots.map(s => {
+    const isFixed = m.fixed && m.fixed.date === s.date && m.fixed.time === s.time && m.fixed.by === s.by;
+    const act = isFixed ? '<b>festgelegt</b>' : (m.fixed ? '' : `<button class="btn" onclick="accSlot('${m.id}','${s.id}')">Annehmen</button>`);
+    return `<tr><td>${s.date} ${s.time}${isWe(s.date) ? ' (Wochenende)' : ''}</td><td>${tn(s.by)}</td><td>${act}</td></tr>`;
+  }).join('');
+  const fixedTxt = m.fixed ? `<p>Festgelegt: <b>${m.fixed.date} ${m.fixed.time}</b></p>` : '';
+  const add = m.fixed ? '' : `<p><input type="date" id="sd_${m.id}"> <input type="time" id="st_${m.id}" value="09:00">
+    <select id="sb_${m.id}"><option value="${m.a}">${tn(m.a)}</option><option value="${m.b}">${tn(m.b)}</option></select>
+    <button class="btn" onclick="addSlot('${m.id}')">Vorschlag eintragen</button></p>`;
+  const frist = m.forfeit ? `<p>Frist-Wertung: <b>${tn(m.forfeit)}</b> gewinnt 3&amp;2</p>` :
+    `<button class="btn r" onclick="forfeitT('${m.id}')">Frist abgelaufen: Terminvorschläge werten</button>`;
+  return `<div class="card"><h3>Terminfindung</h3>${fixedTxt}
+  <table><tr><th>Vorschlag</th><th>von</th><th></th></tr>${rows || '<tr><td colspan="3" class="muted">Noch keine Vorschläge</td></tr>'}</table>
+  ${add}
+  <p class="muted">${teamCheck(m, m.a)}<br>${teamCheck(m, m.b)}</p>
+  ${frist}</div>`;
+}
+
+/* ---------- Scorekarten-Fotos (Regelwerk Punkt 8) ---------- */
+// Foto verkleinern (max. 1000 px Breite, JPEG), damit der Browser-Speicher reicht
+function shrink(file, maxW, cb){
+  const img = new Image(), r = new FileReader();
+  r.onload = () => {
+    img.onload = () => {
+      const k = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      cb(c.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+function addCards(mid, files){
+  const m = D.matches.find(x => x.id === mid);
+  [...files].forEach(f => shrink(f, 1000, url => { m.cards = m.cards || []; m.cards.push(url); save(); render(); }));
+}
+function clearCards(mid){ const m = D.matches.find(x => x.id === mid); m.cards = []; save(); render(); }
+function uploadUI(m){
+  const imgs = m.cards || [];
+  return `<div class="card"><h3>Scorekarten (Fotos)</h3>
+  <p class="muted">Beide Scorekarten mit Unterschriften hochladen. Die Fotos liegen vorerst im Browser; auf dem Server kommen sie später in den Upload-Ordner.</p>
+  <input type="file" accept="image/*" multiple onchange="addCards('${m.id}',this.files)">
+  <div>${imgs.map(src => `<img src="${src}" style="max-width:220px;margin:4px;border:1px solid #ccc">`).join('')}</div>
+  ${imgs.length ? `<button class="btn r" onclick="clearCards('${m.id}')">Fotos entfernen</button>` : ''}</div>`;
+}
+/* ---------- Ergebnis melden und bestätigen (Regelwerk Punkt 8) ---------- */
+const H24 = 24 * 3600 * 1000;
+// Ohne Reaktion des Gegners gilt das Ergebnis nach 24 Stunden als bestätigt
+function autoConfirm(){
+  let ch = false;
+  D.matches.forEach(m => {
+    if (m.report && m.report.status === 'gemeldet' && Date.now() - m.report.at >= H24){
+      m.report.status = 'bestätigt'; m.report.auto = true; ch = true;
+    }
+  });
+  if (ch) save();
+}
+function reportRes(mid){
+  const m = D.matches.find(x => x.id === mid);
+  if (!mstate(m).done || (m.cards || []).length < 2){ alert('Melden erst, wenn das Match beendet ist und beide Scorekarten hochgeladen sind.'); render(); return; }
+  m.report = {by: $('#rb_' + mid).value, at: Date.now(), status: 'gemeldet'};
+  save(); render();
+}
+function confirmRes(mid){ const m = D.matches.find(x => x.id === mid); m.report.status = 'bestätigt'; save(); render(); }
+function disputeRes(mid){
+  const m = D.matches.find(x => x.id === mid);
+  if (!confirm('Widerspruch einlegen? Golf Absolute entscheidet dann.')) return;
+  m.report.status = 'widerspruch'; save(); render();
+}
+// Entscheidung von Golf Absolute: ersetzt das Ergebnis des Matches (Sieger A, Sieger B oder geteilt)
+function decideRes(mid){
+  const m = D.matches.find(x => x.id === mid);
+  const winner = $('#rw_' + mid).value;
+  const note = $('#rn_' + mid).value.trim();
+  if (!note){ alert('Bitte eine kurze Begründung eintragen.'); return; }
+  m.decision = {winner, note};
+  m.report.status = 'entschieden'; m.report.note = note; save(); render();
+}
+function reportUI(m){
+  const s = mstate(m), r = m.report, cards = (m.cards || []).length;
+  let body;
+  if (!r){
+    body = s.done && cards >= 2
+      ? `<p>Ergebnis melden durch: <select id="rb_${m.id}"><option value="${m.a}">${tn(m.a)}</option><option value="${m.b}">${tn(m.b)}</option></select>
+         <button class="btn" onclick="reportRes('${m.id}')">Ergebnis melden</button></p>`
+      : `<p class="muted">Melden ist möglich, wenn das Match beendet ist und beide Scorekarten hochgeladen sind (Karten: ${cards}/2).</p>`;
+  } else {
+    const other = r.by === m.a ? m.b : m.a;
+    const left = Math.max(0, Math.round((r.at + H24 - Date.now()) / 3600000));
+    const txt = {
+      gemeldet: `gemeldet von ${tn(r.by)}, Bestätigung durch ${tn(other)} offen (noch ca. ${left} h)`,
+      'bestätigt': `bestätigt${r.auto ? ' (automatisch nach 24 h)' : ''}`,
+      widerspruch: `Widerspruch von ${tn(other)}, Entscheidung durch Golf Absolute offen`,
+      entschieden: `Entscheidung Golf Absolute${r.note ? ': ' + esc(r.note) : ''}`
+    }[r.status];
+    body = `<p>Status: <b>${txt}</b></p>`;
+    if (r.status === 'gemeldet') body += `<button class="btn" onclick="confirmRes('${m.id}')">Bestätigen (${tn(other)})</button> <button class="btn r" onclick="disputeRes('${m.id}')">Widerspruch</button>`;
+    if (r.status === 'widerspruch') body += `<p><select id="rw_${m.id}"><option value="a">${tn(m.a)} gewinnt</option><option value="b">${tn(m.b)} gewinnt</option><option value="h">geteilt</option></select>
+      <input id="rn_${m.id}" placeholder="Begründung"> <button class="btn" onclick="decideRes('${m.id}')">Entscheidung speichern</button></p>`;
+  }
+  return `<div class="card"><h3>Ergebnis</h3>${body}</div>`;
+}
+function vCard(mid){
+  const m = D.matches.find(x => x.id === mid); if (!m) return '';
+  const A = tm(m.a), B = tm(m.b), f = fac(m.fac); if (!A || !B || !f) return '';
+  const ids = [...lineupOf(m, A.id), ...lineupOf(m, B.id)];
+  const ph = matchPH(m);
+  const s = mstate(m), sc0 = D.scores[m.id] || {};
+  const head = ids.map((id,i) => `${nm(id)}<br><span class="muted">Schläge ${ph[i]}</span>`);
+  const rows = [...Array(18 + s.extraRows)].map((_, h) => {
+    const s4 = sc0[h] || [null,null,null,null], r = s.rows[h];
+    return `<tr><td>${h < 18 ? h + 1 : 'SD ' + (h - 17) + ' (Loch ' + (holeIdx(f, h) + 1) + ')'}</td><td>${f.si[holeIdx(f, h)]}</td>` +
+      [0,1,2,3].map(i => `<td><input class="s" type="number" min="1" max="15" value="${s4[i] ?? ''}" onchange="sc('${m.id}',${h},${i},this.value)"></td>`).join('') +
+      `<td>${r ? esc(r.label) : ''}</td></tr>`;
+  }).join('');
+  return `<div class="card"><h3>Scorekarte: ${tn(m.a)} vs ${tn(m.b)}</h3>
+  ${distUI(m)}
+  ${vTermin(m)}
+  ${lineupUI(m)}
+  ${uploadUI(m)}
+  ${reportUI(m)}
+  <p><b>${esc(f.name)}</b> · Stand: <span class="win">${esc(s.text)}</span> · <span class="muted">Brutto eingeben. Netto = Brutto minus Schläge (90 % WHS, bester Spieler des Matches spielt von 0). Je Team zählt das bessere Netto-Ergebnis.</span></p>
+  <table><tr><th>Loch</th><th>SI</th><th>${head[0]}</th><th>${head[1]}</th><th>${head[2]}</th><th>${head[3]}</th><th>Lochergebnis (Netto)</th></tr>${rows}</table>
+  <button class="btn r" onclick="closeM()">Schließen</button></div>`;
+}
+
+/* ---------- Tabelle ---------- */
+// Gruppenphase: Sieg 3, geteilt 1, Niederlage 0. Rangfolge siehe cmpRows.
+function rankGroup(g){
+  const t = g.teams.map(id => ({id, pts:0, w:0, pl:0, margin:0, hw:0}));
+  D.matches.filter(m => m.group === g.id).forEach(m => {
+    const s = mstate(m); if (!s.done) return;
+    const a = t.find(x => x.id === m.a), b = t.find(x => x.id === m.b);
+    if (!a || !b) return;
+    a.pl++; b.pl++;
+    if (s.winner === 'a'){ a.pts += 3; a.w++; }
+    else if (s.winner === 'b'){ b.pts += 3; b.w++; }
+    else { a.pts += 1; b.pts += 1; }
+    a.margin += s.holesA - s.holesB; b.margin -= s.holesA - s.holesB;
+    a.hw += s.holesA; b.hw += s.holesB;
+  });
+  t.sort(cmpRows);
+  return t;
+}
+// Rangfolge (Regelwerk 3): Punkte, Löcher-Differenz, gewonnene Löcher, danach alphabetisch
+function cmpRows(x, y){
+  if (y.pts !== x.pts) return y.pts - x.pts;
+  if (y.margin !== x.margin) return y.margin - x.margin;
+  if (y.hw !== x.hw) return y.hw - x.hw;
+  return (tm(x.id)?.name || '').localeCompare(tm(y.id)?.name || '', 'de');
+}
+function vTab(){
+  if (!D.groups.length) return '<div class="card">Noch keine Gruppen.</div>';
+  return D.groups.map(g => {
+    const t = rankGroup(g);
+    return `<div class="card"><h3>${g.name}</h3><table><tr><th>#</th><th>Team</th><th>Gespielt</th><th>Siege</th><th>Punkte</th><th>Löcher-Differenz</th><th>Gew. Löcher</th></tr>
+    ${t.map((x,i) => `<tr><td>${i+1}</td><td>${tn(x.id)}</td><td>${x.pl}</td><td>${x.w}</td><td>${x.pts}</td><td>${x.margin>0?'+':''}${x.margin}</td><td>${x.hw}</td></tr>`).join('')}</table>
+    <p class="muted">Sieg 3, geteilt 1, Niederlage 0. Rangfolge: Punkte, Löcher-Differenz, gewonnene Löcher. Die Gruppensieger sind für das Finale qualifiziert (siehe Finalqualifikation im Spielplan).</p></div>`;
+  }).join('');
+}
+
+/* ---------- Sicherung ---------- */
+/* ---------- Regelwerk: gesamter Ablauf ---------- */
+function vRegeln(){
+  const li = a => a.map(x => `<li>${x}</li>`).join('');
+  return `<div class="card"><h3>Regelwerk der Matchplay-Serie 2027</h3>
+  <p class="muted">Stand 16.11.2026, angepasst für Golf Absolute. Maßgeblich ist das vollständige Regelwerk; diese Seite beschreibt den Ablauf in der App.</p>
+
+  <h3>1. Teilnahme</h3>
+  <ul>${li([
+    'Gespielt wird im 2er-Team. Jedes Team meldet sich mit zwei Spielerinnen oder Spielern an.',
+    'Jedes Team gibt bei der Anmeldung eine Postleitzahl des Captains an. Sie dient der Entfernungsregel.',
+    'Ein Team darf bis zu zwei Ersatzspielerinnen oder Ersatzspieler hinterlegen.'
+  ])}</ul>
+
+  <h3>2. Vorgabe (Handicap)</h3>
+  <ul>${li([
+    'Der HCP-Index ist auf 36 gedeckelt.',
+    'Liegen weniger als 5 Turnierrunden in den letzten 12 Monaten vor, gibt es einen Aktivitätsabzug. Die App berechnet ihn aus den Runden der letzten 24 Monate.',
+    'Kursvorgabe: Index × Slope / 113 + (CR − Par). Gespielt wird mit 90 % davon.',
+    'Pro Match spielt der beste Spieler des Matches von 0. Die übrigen erhalten die Differenz als Vorgabe, verteilt nach dem Stroke Index der Bahnen.'
+  ])}</ul>
+
+  <h3>3. Phase 1 und Gruppenphase</h3>
+  <ul>${li([
+    'Phase 1 (Vorrunde): In jedem Golf-Absolute-Club spielen 8 Teams ein K.-o.-Turnier bis zum Club-Finale. Der Club-Gewinner und der Club-Verlierer kommen in die Gruppenphase. Die App erfasst die Vorrunde nicht.',
+    'Phase 2 (Gruppenphase): 20 Teams (10 Club-Gewinner und 10 Club-Verlierer) werden in 7 Gruppen eingeteilt: 6 Gruppen mit je 3 Teams und 1 Gruppe mit 2 Teams.',
+    'Jede Gruppe spielt jeder gegen jeden. Eine Dreiergruppe hat 3 Matches, die Zweiergruppe 1 Match.',
+    'Sieg: 3 Punkte. Unentschieden: 1 Punkt. Niederlage: 0 Punkte.',
+    'Rangfolge: Punkte, dann Löcher-Differenz (gewonnene minus verlorene Löcher), dann gewonnene Löcher. Bleibt ein Gleichstand, entscheidet ein Stechen.'
+  ])}</ul>
+
+  <h3>4. Spielform</h3>
+  <ul>${li([
+    'Vierball netto im Matchplay: Pro Loch zählt das bessere Nettoergebnis jedes Teams. Das niedrigere Ergebnis gewinnt das Loch.',
+    'Der Stand wird als „X auf“, „ausgeglichen“ oder „3&amp;2“ angegeben.',
+    'Anlagen mit Par unter 70 sind nicht zugelassen.'
+  ])}</ul>
+
+  <h3>5. Heimrecht</h3>
+  <ul>${li([
+    'Jedes Team hat in der Gruppenphase ein oder zwei Heimspiele. Die App verteilt sie gleichmäßig.',
+    'Ein Gruppenspiel mit Heimrecht ist dem Team zugeordnet, das die Scorekarte vorlegt und den Platz wählt.'
+  ])}</ul>
+
+  <h3>6. Terminfindung</h3>
+  <ul>${li([
+    'Der Spielzeitraum wird vorab festgelegt. Das Team mit Heimrecht schlägt Termine vor.',
+    'In den ersten 7 Tagen müssen mindestens drei Vorschläge gemacht werden, davon mindestens zwei am Wochenende.',
+    'Wird kein Termin gefunden oder erscheint ein Team nicht, gewinnt das andere Team mit 3&amp;2 (Frist).'
+  ])}</ul>
+
+  <h3>7. Scorekarten</h3>
+  <ul>${li([
+    'Brutto je Loch eintragen. Die App rechnet das Netto mit der Vorgabe aus.',
+    'Beide Scorekarten als Foto hochladen. Die Fotos sind Pflicht für die Ergebnismeldung.',
+    'Die Fotos enthalten möglicherweise persönliche Angaben. Nur die für die Ergebnisbestätigung nötigen Fotos hochladen.'
+  ])}</ul>
+
+  <h3>8. Ergebnisbestätigung</h3>
+  <ul>${li([
+    'Nach dem Match meldet ein Team das Ergebnis mit beiden Scorekarten.',
+    'Das Gegnerteam bestätigt oder legt innerhalb von 24 Stunden Widerspruch ein.',
+    'Ohne Reaktion gilt das Ergebnis nach 24 Stunden als bestätigt.',
+    'Bei Widerspruch entscheidet Golf Absolute. Die Entscheidung ist endgültig und ersetzt das eingetragene Ergebnis.'
+  ])}</ul>
+
+  <h3>9. Finalqualifikation</h3>
+  <ul>${li([
+    'Die 7 Gruppensieger sind für das Finale qualifiziert.',
+    'Der beste Gruppenzweite kommt aus den sechs Dreiergruppen. Die Zweiten werden nach Punkten, Löcher-Differenz und gewonnenen Löchern verglichen. Die Zweiergruppe hat keinen Zweiten, der sich qualifizieren kann.',
+    'Bei Gleichstand nach allen Kriterien entscheidet ein Stechen.'
+  ])}</ul>
+
+  <h3>10. Anfahrt</h3>
+  <ul>${li([
+    'Die Entfernung wird als Luftlinie zwischen den PLZ des Captains und der Anlage berechnet.',
+    'Liegt eine Anlage mehr als 150 km von einem der beiden Captains entfernt, dürfen die Anfahrten höchstens 20 km auseinanderliegen. Sonst erscheint eine Warnung.'
+  ])}</ul>
+
+  <h3>11. Finale</h3>
+  <p>Das Finale der Serie „Race to Marrakesch 2027“ findet vom 03. bis 07.11.2027 in Marrakesch statt. Finalteilnehmer: die 7 Gruppensieger und der beste Gruppenzweite aus den Dreiergruppen.</p>
+  <ul>${li([
+    'Gespielt wird als Zählspiel im Vierer-Bestball über 3 Tage mit je 18 Löchern: Pro Loch zählt das bessere Ergebnis jedes Teams.',
+    'Streichergebnis: Das schlechteste Tagesergebnis jedes Teams wird aus der Wertung gestrichen.',
+    'Finalfeld: 8 Teams mit je 2 Spielerinnen oder Spielern, insgesamt 16 Personen.',
+    'Ersatz bei Ausfall: Bis zur Gruppenauslosung am 19.07.2027 kann ein Spieler aus der Vorrunde desselben Clubs ersetzen (98,00 EUR). Nachrücker ohne Vorrunde zahlen 148,00 EUR. Nach der Auslosung ist ein Ersatz nur mit Zustimmung des Teams möglich, ohne Erstattung.',
+    'Es gibt zwei Wertungen, Brutto und Netto. Die Plätze 1 bis 3 werden in jeder Wertung vergeben.',
+    'Vorgabe: Der beste Spieler des Finalfeldes spielt von 0, die übrigen erhalten die Differenz nach Stroke Index.',
+    'Bei Gleichstand entscheidet ein Stechen nach Stroke Index.',
+    'Leistungen: TEMA Golf übernimmt zusammen mit dem Marokkanischen Fremdenverkehrsamt und der Agentur PREMIUM Golf Travel die Kosten vor Ort (4 Übernachtungen im Hotel Du Golf, All Inclusive, alle Transfers einschließlich Flughafentransfers, alle Greenfees). Die Anreise einschließlich Golfgepäck erfolgt auf eigene Kosten. Verlängerungsnächte oder eine frühere Anreise sind auf eigene Kosten möglich.'
+  ])}</ul>
+  </div>`;
+}
+
+function vNutzung(){
+  return `<div class="card"><h3>Nutzungsbedingungen und Teilnahmebedingungen</h3>
+  <p class="muted">Stand 25.12.2026. Entwurf, vor der Veröffentlichung rechtlich prüfen lassen.</p>
+
+  <h3>1. Geltungsbereich</h3>
+  <p>Diese Bedingungen gelten für die Nutzung der App „Golf Absolute Matchplay Series 2027“ und für die Teilnahme an der Serie. Betreiber und Veranstalter ist Pavillon 6A GmbH (TEMA Golf), Anschrift wie im Impressum.</p>
+
+  <h3>2. Anmeldung und Teilnahme</h3>
+  <ul>
+    <li>Die Anmeldung erfolgt über die App. Ein Team ist angemeldet, wenn die Teilnahmegebühr vollständig eingegangen ist.</li>
+    <li>Ein Team besteht aus zwei Spielerinnen oder Spielern. Bis zu zwei Ersatzspielerinnen oder Ersatzspieler können hinterlegt werden.</li>
+    <li>Die Teams müssen die Angaben zu Person, Handicap und Heimatanlage wahrheitsgemäß machen.</li>
+  </ul>
+
+  <h3>3. Teilnahmegebühr und Zahlung</h3>
+  <ul>
+    <li>Für die Teilnahme an der Phase 2 (Gruppenphase und Finale) beträgt die Teilnahmegebühr <b>98,00 EUR pro Spieler</b> für Teilnehmerinnen und Teilnehmer, die sich in der Vorrunde ihres Clubs qualifiziert haben.</li>
+    <li>Nachrückerinnen und Nachrücker ohne Vorrunde zahlen <b>148,00 EUR pro Person</b>.</li>
+    <li>Für die Vorrunde in den Clubs fällt keine Gebühr an TEMA Golf an.</li>
+    <li>Zahlung per <b>Überweisung</b>, per <b>PayPal</b> oder <b>gegen Rechnung</b>. Die Bankverbindung und das PayPal-Konto werden mit der Anmeldebestätigung mitgeteilt.</li>
+    <li>Zahlungsfrist: 14 Tage nach Anmeldebestätigung bzw. Rechnungsdatum. Geht die Zahlung bis dahin nicht ein, kann das Team vom Turnier ausgeschlossen werden.</li>
+  </ul>
+
+  <h3>4. Stornierung und Rücktritt</h3>
+  <ul>
+    <li>Der Rücktritt muss in Textform an info@tema.golf erfolgen. Maßgeblich ist der Eingang der Erklärung.</li>
+    <li><b>Bis 30 Tage vor Beginn der Gruppenphase:</b> Erstattung der vollen Gebühr je Spieler, abzüglich einer Bearbeitungspauschale von 5,00 EUR je Spieler.</li>
+    <li><b>Ab 29 Tage bis 1 Tag vor Beginn der Gruppenphase:</b> Erstattung von 50 % der Gebühr je Spieler (49,00 EUR bei 98,00 EUR bzw. 74,00 EUR bei 148,00 EUR).</li>
+    <li><b>Ab Beginn der Gruppenphase</b> und bei Nichtantritt: keine Erstattung.</li>
+    <li>Der Wechsel von Ersatzspielerinnen oder Ersatzspielern ist kostenfrei bis Beginn der Gruppenphase möglich.</li>
+    <li>Die Erstattung erfolgt innerhalb von 14 Tagen auf das für die Zahlung verwendete Konto oder Zahlungsmittel.</li>
+  </ul>
+
+  <h3>5. Absage durch den Veranstalter</h3>
+  <p>Wird die Serie oder ein Teil davon abgesagt, erhält das Team die Teilnahmegebühr vollständig erstattet. Bei der Verlegung einzelner Spiele gilt die Terminregel aus dem Regelwerk.</p>
+
+  <h3>6. Pflichten der Teams</h3>
+  <ul>
+    <li>Ergebnisse sind korrekt und mit den eigenen Scorekarten zu melden. Manipulationen führen zum Ausschluss.</li>
+    <li>Auf Scorekarten-Fotos dürfen nur die für die Ergebnisbestätigung nötigen Angaben sichtbar sein.</li>
+    <li>Die Teams halten die Platz- und Spielregeln der jeweiligen Anlage ein.</li>
+  </ul>
+
+  <h3>7. Haftung</h3>
+  <p>Pavillon 6A haftet unbeschränkt für Schäden aus der Verletzung von Leben, Körper und Gesundheit sowie bei Vorsatz und grober Fahrlässigkeit. Im Übrigen haftet Pavillon 6A nur für Schäden aus der Verletzung wesentlicher Vertragspflichten und begrenzt auf den vorhersehbaren, typischerweise eintretenden Schaden. Für Schäden auf den Golfanlagen gelten die Platz- und Hausregeln der jeweiligen Anlage.</p>
+
+  <h3>8. Fotos und Bildrechte</h3>
+  <p>Ergebnisse und Scorekarten-Fotos werden nur zur Durchführung der Serie verwendet. Veröffentlichung von Turnierfotos nur mit Zustimmung der abgebildeten Personen.</p>
+
+  <h3>9. Datenschutz</h3>
+  <p>Die Verarbeitung personenbezogener Daten ist im Reiter „Datenschutz“ beschrieben.</p>
+
+  <h3>10. Änderungen und Schlussbestimmungen</h3>
+  <ul>
+    <li>Änderungen dieser Bedingungen werden in der App bekanntgegeben.</li>
+    <li>Es gilt deutsches Recht. Sollte eine Bestimmung unwirksam sein, bleibt der Rest wirksam.</li>
+  </ul>
+  </div>`;
+}
+
+/* ---------- Impressum und Datenschutz (Entwurf, Platzhalter in eckigen Klammern prüfen) ---------- */
+function vImpressum(){
+  return `<div class="card"><h3>Impressum</h3>
+  <p><b>Betreiber der App und Veranstalter der Serie:</b><br>
+  Pavillon 6A GmbH<br>In der Köhlertanne 1<br>64295 Darmstadt<br>Deutschland</p>
+  <p><b>Vertreten durch:</b> Jacques Casez (Geschäftsführung)</p>
+  <p><b>Registereintrag:</b> Amtsgericht Darmstadt, HRB 101674<br><b>USt-IdNr.:</b> DE341132195</p>
+  <p><b>Kontakt:</b> E-Mail info@tema.golf, Telefon 06151-9675335</p>
+  <p><b>Verantwortlich für den Inhalt:</b> Jacques Casez, In der Köhlertanne 1, 64295 Darmstadt</p>
+  <p><b>Quellen:</b> Postleitzahlen-Koordinaten: GeoNames (CC BY 4.0). Regelbasis: Golf Absolute Matchplay Series 2027, Regelwerk Stand 16.11.2026.</p>
+  <p><b>Haftung:</b> Die Angaben zu Golfanlagen (Par, CR, Slope, Stroke Index) stammen aus den Scorekarten der Anlagen und werden ohne Gewähr übernommen.</p>
+  </div>`;
+}
+function vDatenschutz(){
+  return `<div class="card"><h3>Datenschutzerklärung</h3>
+  <p><b>1. Verantwortlich</b> für die Verarbeitung personenbezogener Daten in dieser App ist Pavillon 6A, Anschrift wie im Impressum.</p>
+  <p><b>2. Welche Daten verarbeitet werden</b></p>
+  <ul>
+    <li>Teamdaten: Namen der Spielerinnen und Spieler, Handicap-Index, Anzahl der Runden in 12 und 24 Monaten, Heimatanlage, Postleitzahl des Captains.</li>
+    <li>Spielergebnisse: Bruttoschläge je Loch, Ergebnisse, Terminvorschläge, Mannschaftsaufstellungen.</li>
+    <li>Scorekarten-Fotos, die zur Ergebnisbestätigung hochgeladen werden.</li>
+    <li>Hinweis: Auf den Scorekarten können Namen und Angaben zur Person stehen. Bitte laden Sie nur Fotos hoch, die für die Ergebnisbestätigung nötig sind.</li>
+  </ul>
+  <p><b>3. Wo die Daten gespeichert werden</b><br>
+  Bis zur Einrichtung des Servers liegen alle Daten ausschließlich im Browser des jeweiligen Geräts (Speicher der App). Sie werden nicht an Pavillon 6A übertragen. Die Sicherung erfolgt über den Reiter „Sicherung“ und liegt dann auf Ihrem Gerät.</p>
+  <p><b>4. Zwecke und Rechtsgrundlagen</b></p>
+  <ul>
+    <li>Durchführung der Matchplay-Serie und Spielplanung: Art. 6 Abs. 1 lit. b DSGVO (Vertrag über die Teilnahme).</li>
+    <li>Scorekarten-Fotos: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung, die mit dem Hochladen erteilt wird und jederzeit widerrufbar ist).</li>
+  </ul>
+  <p><b>5. Postleitzahlen-Entfernung:</b> Die PLZ dient nur der Berechnung der Entfernung zur Anlage. Die Koordinaten stammen aus einer öffentlichen Tabelle und werden nicht mit Personen verknüpft.</p>
+  <p><b>6. Weitergabe:</b> An Golf Absolute nur, was für die Durchführung der Serie nötig ist: Teamnamen, Ergebnisse, Termine. Fotos und Postleitzahlen werden nicht weitergegeben. Keine Weitergabe an Dritte zu Werbezwecken.</p>
+  <p><b>7. Speicherdauer:</b> Scorekarten-Fotos werden 3 Monate nach Ende des Finales gelöscht. Teamdaten (Name, Handicap, PLZ) werden 12 Monate nach Ende des Finales gelöscht. Ergebnisse und Tabelle bleiben ohne Namen erhalten, nur als Teamnamen, damit die Serie nachvollziehbar bleibt.</p>
+  <p><b>8. Ihre Rechte:</b> Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit (Art. 15 bis 21 DSGVO). Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren. Kontakt für Anfragen: info@tema.golf.</p>
+  <p><b>9. Server-Betrieb:</b> Sobald die App auf einem Server läuft, wird dieser Abschnitt um den Hoster ergänzt. Mit dem Hoster wird ein Vertrag zur Auftragsverarbeitung geschlossen. Der Speicherort liegt in Deutschland oder in der EU.</p>
+  </div>`;
+}
+
+/* ---------- Finale 2027 (Marrakesch) ---------- */
+/* ---------- Finale 2027: Zählspiel Vierer-Bestball, Wertung Brutto und Netto ---------- */
+function finFac(){ return fac(D.fin.fac) || D.facilities[0]; }
+// Loch-Index für Runde (h 0–17) bzw. Stechen (h 18–23), Stechen nach Stroke Index
+// Finale: Tag 1–3 = Scores 0–53 (je 18 Löcher), Stechen = 54–59 in SI-Reihenfolge
+function finHoleIdx(h){
+  if (h < 54) return h % 18;
+  const f = finFac();
+  return [...Array(18).keys()].sort((a, b) => f.si[a] - f.si[b])[h - 54];
+}
+// Vorgabe im Finalfeld: der beste Spieler des Feldes spielt von 0
+function finPH(){
+  const f = finFac();
+  const ids = D.fin.teams.flatMap(t => finPlayers(t));
+  const hc = {};
+  ids.forEach(id => { const p = pl(id); hc[id] = p ? playHcp(p, f) : 0; });
+  const mn = ids.length ? Math.min(...ids.map(id => hc[id])) : 0;
+  ids.forEach(id => { hc[id] -= mn; });
+  return hc;
+}
+// Bestes Brutto (b) und bestes Netto (n) eines Teams auf Loch h; null wenn unvollständig
+function finHole(tid, h){
+  const ids = finPlayers(tid);
+  const s = D.fin.sc[tid]?.[h];
+  if (!ids.length || !s || s.length < ids.length || s.slice(0, ids.length).some(x => x == null)) return null;
+  const f = finFac(), ph = finPH(), hi = finHoleIdx(h);
+  const net = ids.map((id, i) => s[i] - strokes(ph[id] || 0, hi, f));
+  return {b: Math.min(...s.slice(0, ids.length)), n: Math.min(...net)};
+}
+// Tagesergebnis (18 Löcher) eines Teams
+function finDay(tid, d, type){
+  let sum = 0;
+  for (let k = 0; k < 18; k++){ const r = finHole(tid, 18 * d + k); if (!r) return null; sum += r[type]; }
+  return sum;
+}
+// Gesamt über 3 Tage mit Streichergebnis: das schlechteste Tagesergebnis wird gestrichen
+function finSum(tid, type){
+  const days = [0, 1, 2].map(d => finDay(tid, d, type));
+  if (days.some(x => x == null)) return null;
+  return days.reduce((a, b) => a + b, 0) - Math.max(...days);
+}
+// Stechen: gleichstehende Teams spielen die Löcher in SI-Reihenfolge; das beste Ergebnis geht vor, bei Gleichstand geht es weiter
+function finStech(tids, type, k = 0){
+  if (tids.length <= 1) return {order: tids, open: false};
+  if (k >= 18) return {order: tids, open: true};
+  const vals = tids.map(t => finHole(t, 54 + k));
+  if (vals.some(v => v == null)) return {order: tids, open: true};
+  const mn = Math.min(...vals.map(v => v[type]));
+  const win = tids.filter((t, i) => vals[i][type] === mn);
+  const lose = tids.filter((t, i) => vals[i][type] !== mn);
+  if (!lose.length) return finStech(tids, type, k + 1);
+  const a = finStech(win, type, k + 1), b = finStech(lose, type, k + 1);
+  return {order: [...a.order, ...b.order], open: a.open || b.open};
+}
+// Rangfolge nach Summe; Gleichstand wird per Stechen aufgelöst
+function finRank(type){
+  const ok = [], open = [];
+  D.fin.teams.forEach(t => { const s = finSum(t, type); (s == null ? open : ok).push({t, s}); });
+  ok.sort((x, y) => x.s - y.s);
+  const order = [];
+  let pending = false;
+  for (let i = 0; i < ok.length; ){
+    let j = i;
+    while (j < ok.length && ok[j].s === ok[i].s) j++;
+    const grp = ok.slice(i, j).map(e => e.t);
+    if (grp.length > 1){ const r = finStech(grp, type); order.push(...r.order); pending = pending || r.open; }
+    else order.push(grp[0]);
+    i = j;
+  }
+  return {order, incomplete: open.map(e => e.t), pending};
+}
+// Finalspieler eines Teams: die 2 gemeldeten Spieler, ersetzt durch Ersatz bei Ausfall
+function finPlayers(tid){
+  const t = tm(tid);
+  if (!t) return [];
+  const rep = D.fin.rep?.[tid] || {};
+  return (t.p || []).slice(0, 2).map((id, i) => rep[i] || id);
+}
+function setFinRep(tid, i, pid){
+  D.fin.rep = D.fin.rep || {};
+  D.fin.rep[tid] = D.fin.rep[tid] || {};
+  if (pid){
+    const others = (tm(tid)?.p || []).filter((_, j) => j !== i);
+    if (others.includes(pid)){ alert('Dieser Spieler spielt bereits im Team.'); render(); return; }
+    D.fin.rep[tid][i] = pid;
+  } else delete D.fin.rep[tid][i];
+  save(); render();
+}
+function setFinFac(v){ D.fin.fac = v; save(); render(); }
+function toggleFinTeam(tid, on){
+  if (on){
+    if ((tm(tid)?.p || []).length !== 2){ alert('Ein Finalteam braucht genau 2 Spieler.'); render(); return; }
+    if (D.fin.teams.length >= 8){ alert('Das Finale umfasst höchstens 8 Teams (16 Spieler).'); render(); return; }
+  }
+  D.fin.teams = on ? [...D.fin.teams.filter(x => x !== tid), tid] : D.fin.teams.filter(x => x !== tid);
+  save(); render();
+}
+function setFinEdit(tid){ D.fin.edit = tid; save(); render(); }
+function setFinScore(tid, h, i, v){
+  D.fin.sc[tid] = D.fin.sc[tid] || {};
+  const arr = D.fin.sc[tid][h] || [null, null];
+  arr[i] = v === '' ? null : Number(v);
+  D.fin.sc[tid][h] = arr;
+  save(); render();
+}
+function finTable(type, label){
+  const r = finRank(type);
+  const rows = r.order.map((t, i) => `<tr><td class="${i < 3 ? 'win' : ''}">${i + 1}.</td><td>${tn(t)}</td><td>${finSum(t, type)}</td></tr>`).join('');
+  const offen = r.incomplete.map(t => `<tr><td>–</td><td>${tn(t)}</td><td class="muted">Ergebnis unvollständig</td></tr>`).join('');
+  return `<div style="flex:1;min-width:260px"><h4>${label}</h4>
+  <table><tr><th>Platz</th><th>Team</th><th>Summe</th></tr>${rows}${offen}</table>
+  ${r.pending ? '<p class="muted">Stechen noch nicht vollständig eingetragen.</p>' : ''}</div>`;
+}
+function vFinale(){
+  const adm = D.role === 'admin', f = finFac(), ph = finPH();
+  const sel = `<select ${adm ? '' : 'disabled'} onchange="setFinFac(this.value)">${D.facilities.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`;
+  const checks = D.teams.map(t => `<label style="display:inline-block;margin:4px 14px 4px 0"><input type="checkbox" ${D.fin.teams.includes(t.id) ? 'checked' : ''} ${adm ? '' : 'disabled'} onchange="toggleFinTeam('${t.id}', this.checked)"> ${esc(t.name)}</label>`).join('') || '<span class="muted">Noch keine Teams angelegt.</span>';
+  const res = D.fin.teams.length
+    ? `<div style="display:flex;gap:16px;flex-wrap:wrap">${finTable('b', 'Brutto-Wertung')}${finTable('n', 'Netto-Wertung')}</div>`
+    : '<p class="muted">Noch keine Teams ausgewählt.</p>';
+  let entry = '';
+  const ed = D.fin.teams.includes(D.fin.edit) ? D.fin.edit : D.fin.teams[0];
+  if (adm && ed){
+    const t = tm(ed);
+    const players = finPlayers(ed);
+    const rep = D.fin.rep?.[ed] || {};
+    const repUI = (t?.p || []).slice(0, 2).map((orig, i) => `<p>Ersatz bei Ausfall für ${nm(orig)}: <select onchange="setFinRep('${ed}',${i},this.value)"><option value="">kein Ersatz</option>${(t?.subs || []).map(id => `<option value="${id}" ${rep[i] === id ? 'selected' : ''}>${nm(id)}</option>`).join('')}</select></p>`).join('');
+    const phTxt = players.map(id => `${nm(id)} (Vorgabe ${ph[id] ?? 0})`).join(' · ');
+    const rows = [...Array(60).keys()].map(h => {
+      const hi = finHoleIdx(h);
+      const lab = h < 54 ? `Tag ${Math.floor(h / 18) + 1} · Loch ${hi + 1} · SI ${f.si[hi]}` : `Stechen ${h - 53} · Loch ${hi + 1} · SI ${f.si[hi]}`;
+      const s = D.fin.sc[ed]?.[h] || [];
+      return `<tr><td>${lab}</td>${players.map((id, i) => `<td><input type="number" min="1" style="width:70px" value="${s[i] ?? ''}" onchange="setFinScore('${ed}',${h},${i},this.value)"></td>`).join('')}</tr>`;
+    }).join('');
+    entry = `<h4>Scorekarten-Eingabe (Brutto je Spieler)</h4>
+    <p><select onchange="setFinEdit(this.value)">${D.fin.teams.map(x => `<option value="${x}" ${x === ed ? 'selected' : ''}>${esc(tm(x)?.name || '?')}</option>`).join('')}</select> <span class="muted">${phTxt}</span></p>
+    ${repUI}
+    <table><tr><th>Loch</th>${players.map(id => `<th>${nm(id)}</th>`).join('')}</tr>${rows}</table>
+    <p class="muted">Die Stechen-Zeilen nur ausfüllen, wenn Teams nach Loch 18 gleich stehen.</p>`;
+  }
+  return vFinaleText() + `<div class="card"><h3>Finale-Wertung (Zählspiel)</h3>
+  <p class="muted">Vierer-Bestball über 3 Tage mit je 18 Löchern: pro Loch zählt das bessere Ergebnis jedes Teams. Gewertet wird die Summe aus den 3 Tagen ohne das schlechteste Tagesergebnis (Streichergebnis). Brutto und Netto werden getrennt gewertet. Vorgabe: der beste Spieler des Finalfeldes spielt von 0. Gleichstand: Stechen nach Stroke Index.</p>
+  <p>Anlage: ${sel}</p>
+  <p>Teilnehmende Teams:<br>${checks}</p>
+  ${res}
+  ${entry}
+  </div>`;
+}
+function vFinaleText(){
+  return `<div class="card"><img src="finale-marrakesch.jpg" alt="Djemaa el-Fna, Marrakesch" style="width:100%;max-height:360px;object-fit:cover;border-radius:8px;margin-bottom:10px"><h3>Finale 2027 · Marrakesch</h3>
+  <p>Das Finale der Serie „Race to Marrakesch 2027“ findet in Marrakesch statt. Es umfasst <b>8 Teams mit insgesamt 16 Spielerinnen und Spielern</b> (je Team 2). Die Teams qualifizieren sich über die Gruppenphase dieser Serie.</p>
+  <p><b>Termin:</b> 03. bis 07.11.2027</p>
+  <p class="muted">Finalteilnehmer: die 7 Gruppensieger und der beste Gruppenzweite aus den Dreiergruppen der Phase 2.</p>
+  <h3>Zeitplan 2027</h3>
+  <table>
+    <tr><th>Phase</th><th>Zeitraum</th></tr>
+    <tr><td>Anmeldeschluss</td><td>31.03.2027</td></tr>
+    <tr><td>Auslosung Club-KO (Phase 1)</td><td>bis 15.04.2027</td></tr>
+    <tr><td>Club-KO bis Club-Finale (Phase 1)</td><td>01.05. bis 18.07.2027</td></tr>
+    <tr><td>Auslosung Gruppenphase (Phase 2)</td><td>19.07.2027</td></tr>
+    <tr><td>Zahlung Teilnahmebeitrag</td><td>bis 23.07.2027</td></tr>
+    <tr><td>Gruppenphase (Phase 2)</td><td>26.07. bis 05.09.2027</td></tr>
+    <tr><td>Reserve (Nachholtermine, Stechen)</td><td>06.09. bis 19.09.2027</td></tr>
+    <tr><td>Finalqualifikation: 8 Teams stehen fest</td><td>bis 30.09.2027</td></tr>
+    <tr><td>Flugbuchung durch die Teilnehmer</td><td>ab 01.10.2027</td></tr>
+    <tr><td><b>Finale Marrakesch (3 Tage)</b></td><td><b>03. bis 07.11.2027</b></td></tr>
+  </table>
+  <h3>Teilnehmerzahl und Qualifikation</h3>
+  <ul>
+    <li>Phase 1: In jedem der 10 Golf-Absolute-Clubs spielen 8 Teams ein K.-o.-Turnier bis zum Club-Finale.</li>
+    <li>Phase 2: 20 Teams (10 Club-Gewinner, 10 Club-Verlierer) in 7 Gruppen. Die 7 Gruppensieger und der beste Gruppenzweite aus den Dreiergruppen fahren nach Marrakesch.</li>
+    <li>Teilnahmebeitrag: 98,00 EUR pro Person für qualifizierte Vorrunden-Teilnehmer, 148,00 EUR für Nachrücker ohne Vorrunde.</li>
+  </ul>
+  <h3>Leistungen des Finales</h3>
+  <p>TEMA Golf übernimmt zusammen mit dem Marokkanischen Fremdenverkehrsamt und der Agentur PREMIUM Golf Travel für alle Finalteilnehmer die Kosten vor Ort:</p>
+  <ul>
+    <li>4 Übernachtungen im Hotel Du Golf, All Inclusive</li>
+    <li>Alle Transfers, einschließlich Flughafentransfers</li>
+    <li>Alle Greenfees</li>
+  </ul>
+  <p><b>Ersatz bei Ausfall:</b> Fällt ein Finalspieler aus, darf das Team ihn durch einen seiner gemeldeten Ersatzspieler ersetzen. Dafür gibt es keine Meldefrist.</p>
+  <p><b>Nicht enthalten:</b> Die Anreise einschließlich Golfgepäck erfolgt auf eigene Kosten der Teilnehmer. Verlängerungsnächte oder eine frühere Anreise sind auf eigene Kosten möglich.</p>
+  <h3>Flugempfehlung</h3>
+  <p class="muted">Empfehlung zur eigenen Buchung. Die Flüge werden von den Teilnehmern selbst gebucht.</p>
+  <table><tr><th>Flug</th><th>Abflug</th><th>Ankunft</th><th>Flugzeit</th></tr>
+  <tr><td>Hinflug 03.11.2027: Frankfurt (FRA) → Marrakesch (RAK)</td><td>11:00 · Terminal 1</td><td>13:55 · Terminal 1</td><td>3 h 55 min</td></tr>
+  <tr><td>Rückflug 08.11.2027: Marrakesch (RAK) → Frankfurt (FRA)</td><td>00:45 · Terminal 1</td><td>05:40 · Terminal 1</td><td>3 h 55 min</td></tr></table>
+  <p class="muted">Nonstop, durchgeführt von Discover Airlines (Member of Lufthansa Group).</p>
+  </div>`;
+}
+
+/* ---------- Kalkulation (nur Admin): Einnahmen, Ausgaben, Gewinnschwelle ---------- */
+const eur = x => (Number(x) || 0).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
+function kalcRechne(teams){
+  const k = D.kalk;
+  const startg = teams * k.start;
+  const ein = startg + k.sponsor;
+  const platz = teams * k.runden * k.platz;
+  const finale = teams * k.finale;
+  const fix = k.fixed.reduce((s, x) => s + (Number(x.e) || 0), 0);
+  const erg = ein - platz - finale - fix;
+  // Deckungsbeitrag je Team nach Platzkosten und Finale-Kosten
+  const db = k.start - k.runden * k.platz - k.finale;
+  const gs = db > 0 ? Math.max(0, Math.ceil((fix - k.sponsor) / db)) : null;
+  return {teams, startg, ein, platz, finale, fix, erg, gs};
+}
+function setKalk(key, v){ D.kalk[key] = Number(v) || 0; save(); render(); }
+function setKalkFixed(i, key, v){ D.kalk.fixed[i][key] = key === 'e' ? (Number(v) || 0) : v; save(); render(); }
+function addKalkFixed(){ D.kalk.fixed.push({n:'Neuer Posten', e:0}); save(); render(); }
+function delKalkFixed(i){ D.kalk.fixed.splice(i, 1); save(); render(); }
+function vKalk(){
+  const k = D.kalk;
+  const inp = (key, label, hint) => `<tr><td>${label}</td><td><input type="number" step="0.01" value="${k[key]}" onchange="setKalk('${key}',this.value)" style="width:120px"> €</td><td class="muted">${hint}</td></tr>`;
+  const fixRows = k.fixed.map((x, i) => `<tr><td><input value="${esc(x.n)}" onchange="setKalkFixed(${i},'n',this.value)"></td>
+    <td><input type="number" step="0.01" value="${x.e}" onchange="setKalkFixed(${i},'e',this.value)" style="width:120px"> €</td>
+    <td><button class="btn" onclick="delKalkFixed(${i})">Entfernen</button></td></tr>`).join('');
+  const sz = [8, 12, 16];
+  const cols = [...sz, D.teams.length].filter((v, i, a) => a.indexOf(v) === i && v > 0).sort((a, b) => a - b);
+  const R = cols.map(kalcRechne);
+  const row = (label, f, bold) => `<tr class="${bold ? 'win' : ''}"><td><b>${label}</b></td>${R.map(r => `<td>${f(r)}</td>`).join('')}</tr>`;
+  return `<div class="card"><h3>Kalkulation Matchplay-Serie 2027</h3>
+  <p class="muted">Nur für die Admin-Ansicht. Alle Beträge sind Schätzungen, tragen Sie die echten Werte ein, sobald sie feststehen. Eine 0 heißt: noch offen.</p>
+  <h4>Annahmen</h4>
+  <table>
+    ${inp('start', 'Teilnahmegebühr je Team (2 × 98 EUR, Phase 2)', 'laut Ausschreibung')}
+    ${inp('runden', 'Runden je Team (Gruppenphase)', 'Anzahl Runden, nicht Matches')}
+    ${inp('platz', 'Platzgebühr je Team und Runde', 'Golf Absolute, offen')}
+    ${inp('finale', 'Finalkosten je Team (Marrakesch)', 'Hotel, Transfers, Greenfees laut Zusage')}
+    ${inp('sponsor', 'Sponsoring (Gesamt)', 'optional')}
+  </table>
+  <h4>Fixkosten</h4>
+  <table><tr><th>Posten</th><th>Betrag</th><th></th></tr>${fixRows}</table>
+  <p><button class="btn" onclick="addKalkFixed()">Posten hinzufügen</button></p>
+  <h4>Auswertung nach Teilnehmerzahl</h4>
+  <table>
+    <tr><th></th>${R.map(r => `<th>${r.teams} Teams${r.teams === D.teams.length ? ' (aktuell)' : ''}</th>`).join('')}</tr>
+    ${row('Startgelder', r => eur(r.startg))}
+    ${row('Sponsoring', () => eur(k.sponsor))}
+    ${row('Einnahmen gesamt', r => eur(r.ein), true)}
+    ${row('Platzgebühren', r => eur(r.platz))}
+    ${row('Finalkosten je Team', r => eur(r.finale))}
+    ${row('Fixkosten', r => eur(r.fix))}
+    ${row('Ergebnis', r => eur(r.erg), true)}
+    ${row('Gewinnschwelle (Teams)', r => r.gs == null ? 'nicht erreichbar' : r.gs, true)}
+  </table>
+  <p class="muted">Gewinnschwelle: Anzahl Teams, ab der das Ergebnis nicht negativ ist. Sie ergibt sich aus Fixkosten minus Sponsoring, geteilt durch den Deckungsbeitrag je Team (Startgeld minus Platz- und Finalkosten).</p>
+  </div>`;
+}
+function vSi(){
+  return `<div class="card"><h3>Sicherung</h3>
+  <p class="muted">Die Daten liegen im Browser dieses Rechners. Vor dem Server-Betrieb hier exportieren.</p>
+  <button class="btn" onclick="exp()">Exportieren (JSON)</button>
+  <p><input type="file" accept=".json" onchange="imp(this.files[0])"></p>
+  <p><button class="btn r" onclick="if(confirm('Alle Daten löschen?')){D=defaults();save();render();}">Alles zurücksetzen</button></p></div>`;
+}
+function exp(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(D, null, 2)], {type:'application/json'}));
+  a.download = 'matchplay2027-backup.json'; a.click();
+}
+function imp(f){
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { D = Object.assign(defaults(), JSON.parse(r.result)); save(); render(); alert('Import erfolgreich.'); } catch(e){ alert('Datei ungültig.'); } };
+  r.readAsText(f);
+}
+
+render();
+
+// Service Worker nur über https oder localhost (nicht über file://)
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
