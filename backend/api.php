@@ -168,6 +168,15 @@ switch ($r) {
         match_confirm($pdo, (string)($_GET['id'] ?? ''), $who['captain'], $who['admin']);
         json_out(['ok' => true]);
 
+    // Live-Ansicht: öffentlich, nur Lesen. Nur eingetragene oder bestätigte Spiele.
+    // match_public() enthält keine Captain-Daten und keine Tokens.
+    case 'live':
+        if ($m !== 'GET') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $rows = $pdo->query("SELECT * FROM matches WHERE status IN ('eingetragen', 'bestaetigt') ORDER BY group_id, id")->fetchAll();
+        json_out(['matches' => array_map('match_public', $rows), 'stand' => time()]);
+
     default:
         fail('Unbekannte Anfrage', 404);
 }

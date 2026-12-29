@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live-Scoring – Golf Absolute Matchplay Series 2027</title>
+<style>
+  body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;background:#f4f1e8;color:#1f2a30}
+  header{background:#003266;color:#fff;padding:14px 16px}
+  header h1{font-size:18px;margin:0}
+  header p{margin:4px 0 0;font-size:13px;opacity:.85}
+  main{max-width:1000px;margin:0 auto;padding:12px 12px 40px}
+  .spiel{background:#fff;border:1px solid #b6c0c5;border-radius:8px;padding:12px 14px;margin:12px 0}
+  .kopf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
+  .paarung{font-weight:700;font-size:16px}
+  .fac{font-size:13px;color:#4d5c66}
+  .stand{font-size:28px;font-weight:700;margin:6px 0 2px}
+  .badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#e3e9ec}
+  .badge.ok{background:#84be57;color:#fff}
+  .hinweis{font-size:12px;color:#4d5c66;margin:4px 0 8px}
+  table{border-collapse:collapse;font-size:12px;width:100%}
+  th,td{border:1px solid #d5dde1;padding:3px 4px;text-align:center;min-width:22px}
+  th{background:#eae1c8}
+  .scroll{overflow-x:auto}
+  .leer{background:#fff;border:1px dashed #b6c0c5;border-radius:8px;padding:16px;color:#4d5c66}
+  .info{font-size:12px;color:#4d5c66;margin-top:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Live-Scoring – Race to Marrakesch 2027</h1>
+  <p>Stand: <span id="stand">lädt …</span> · aktualisiert sich alle 30 Sekunden</p>
+</header>
+<main>
+  <div id="liste"><div class="leer">Lädt …</div></div>
+  <p class="info">Angezeigt werden nur eingetragene oder bestätigte Ergebnisse. Die Angaben sind das Brutto je Loch (bester Schlag je Team). Die Vorgabe und das Matchergebnis nach Golf Absolute Regelwerk werden nicht berechnet.</p>
+</main>
+<script>
+const API = 'backend/api.php';
+let teams = {}, facs = {};
+
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = String(text);
+  return e;
+}
+
+// Bestes Brutto eines Teams auf einem Loch (Scores: [Spieler1, Spieler2, Gegner1, Gegner2] je Loch)
+function bestBrutto(hole, von){
+  const werte = hole.slice(von, von + 2).filter(x => x !== null && x !== undefined && x !== '');
+  return werte.length ? Math.min(...werte) : null;
+}
+
+function spielKarte(m){
+  const box = el('div', 'spiel');
+  const home = teams[m.home_team] || m.home_team;
+  const away = teams[m.away_team] || m.away_team;
+  const fac = facs[m.facility_id] || '';
+
+  const kopf = el('div', 'kopf');
+  kopf.appendChild(el('div', 'paarung', home + ' – ' + away));
+  const status = el('span', 'badge' + (m.status === 'bestaetigt' ? ' ok' : ''),
+    m.status === 'bestaetigt' ? 'bestätigt' : 'vorläufig (noch nicht bestätigt)');
+  kopf.appendChild(status);
+  box.appendChild(kopf);
+  if (fac) box.appendChild(el('div', 'fac', fac));
+
+  // Brutto-Vergleich je Loch
+  const scores = Array.isArray(m.scores) ? m.scores : [];
+  let hWins = 0, aWins = 0, halve = 0, gespielt = 0, sumH = 0, sumA = 0;
+  const hBest = [], aBest = [];
+  for (let i = 0; i < 18; i++){
+    const hole = scores[i] || [];
+    const h = bestBrutto(hole, 0), a = bestBrutto(hole, 2);
+    hBest.push(h); aBest.push(a);
+    if (h !== null && a !== null){
+      gespielt++;
+      sumH += h; sumA += a;
+      if (h < a) hWins++; else if (a < h) aWins++; else halve++;
+    }
+  }
+  const stand = el('div', 'stand', gespielt ? `${hWins} : ${aWins}` : '– : –');
+  box.appendChild(stand);
+  box.appendChild(el('div', 'hinweis',
+    gespielt
+      ? `Brutto-Lochvergleich: ${hWins} Löcher ${home}, ${aWins} Löcher ${away}, ${halve} halbiert · ${gespielt} Löcher gewertet · Brutto ${sumH} : ${sumA}`
+      : 'Noch keine gewerteten Löcher'));
+
+  // Tabelle Loch 1–18
+  const wrap = el('div', 'scroll');
+  const tb = el('table');
+  const r1 = el('tr'); r1.appendChild(el('th', '', 'Loch'));
+  for (let i = 1; i <= 18; i++) r1.appendChild(el('th', '', i));
+  tb.appendChild(r1);
+  const addRow = (label, werte) => {
+    const tr = el('tr'); tr.appendChild(el('td', '', label));
+    werte.forEach(v => tr.appendChild(el('td', '', v === null ? '–' : v)));
+    tb.appendChild(tr);
+  };
+  addRow(home, hBest);
+  addRow(away, aBest);
+  wrap.appendChild(tb);
+  box.appendChild(wrap);
+  return box;
+}
+
+async function laden(){
+  try {
+    const [setupRes, liveRes] = await Promise.all([
+      fetch(API + '?r=setup', {cache: 'no-store'}).then(r => r.json()),
+      fetch(API + '?r=live', {cache: 'no-store'}).then(r => r.json()),
+    ]);
+
+    const d = setupRes.data || {};
+    teams = {}; facs = {};
+    (d.teams || []).forEach(t => { teams[t.id] = t.name || t.id; });
+    (d.facilities || []).forEach(f => { facs[f.id] = f.name || f.id; });
+
+    const liste = document.getElementById('liste');
+    liste.textContent = '';
+    const spiele = liveRes.matches || [];
+    if (!spiele.length){
+      liste.appendChild(el('div', 'leer', 'Noch keine eingetragenen Ergebnisse.'));
+    } else {
+      spiele.forEach(m => liste.appendChild(spielKarte(m)));
+    }
+    const stand = new Date((liveRes.stand || 0) * 1000);
+    document.getElementById('stand').textContent = stand.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+  } catch (e){
+    const liste = document.getElementById('liste');
+    liste.textContent = '';
+    liste.appendChild(el('div', 'leer', 'Die Daten konnten nicht geladen werden. Bitte später erneut versuchen.'));
+  }
+}
+
+laden();
+setInterval(laden, 30000);
+</script>
+</body>
+</html>
