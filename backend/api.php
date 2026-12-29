@@ -160,6 +160,15 @@ switch ($r) {
         match_save_scores($pdo, (string)($_GET['id'] ?? ''), body_json(), $who['captain'], $who['admin']);
         json_out(['ok' => true]);
 
+    // Termin, Tee-Time und Spielort (Heim-Captain, solange nicht bestätigt; Admin immer)
+    case 'match_termin':
+        if ($m !== 'PUT') {
+            fail('Methode nicht erlaubt', 405);
+        }
+        $who = caller($pdo);
+        match_termin_set($pdo, (string)($_GET['id'] ?? ''), body_json(), $who['captain'], $who['admin']);
+        json_out(['ok' => true]);
+
     // Ergebnis bestätigen (Gegner-Captain) oder nach 48 Stunden (Admin)
     case 'match_confirm':
         if ($m !== 'POST') {

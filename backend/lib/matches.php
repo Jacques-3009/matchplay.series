@@ -108,19 +108,22 @@ function matches_sync(PDO $pdo, array $liste): int {
         $row = $exists->fetch();
         if ($row) {
             // Paarung nur ändern, solange noch nichts eingetragen ist
+            // Anlage und Termin gehören dem Heim-Captain bzw. dem Admin auf dem Server und werden hier nicht überschrieben
             if ($row['status'] === 'offen') {
-                $pdo->prepare("UPDATE matches SET group_id = ?, home_team = ?, away_team = ?, facility_id = ? WHERE id = ?")
-                    ->execute([(string)($m['group_id'] ?? ''), (string)$m['home_team'], (string)$m['away_team'], (string)($m['facility_id'] ?? ''), $id]);
+                $pdo->prepare("UPDATE matches SET group_id = ?, home_team = ?, away_team = ? WHERE id = ?")
+                    ->execute([(string)($m['group_id'] ?? ''), (string)$m['home_team'], (string)$m['away_team'], $id]);
             }
         } else {
             $pdo->prepare("INSERT INTO matches (id, group_id, home_team, away_team, facility_id, status) VALUES (?, ?, ?, ?, ?, 'offen')")
                 ->execute([$id, (string)($m['group_id'] ?? ''), (string)$m['home_team'], (string)$m['away_team'], (string)($m['facility_id'] ?? '')]);
         }
-        // Termin (Datum und Tee-Time) bei jeder Übernahme aktualisieren, auch nach dem Eintragen
-        $fix = is_array($m['fixed'] ?? null) ? $m['fixed'] : [];
-        $datum = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($fix['date'] ?? '')) ? (string)$fix['date'] : '';
-        $zeit = preg_match('/^\d{2}:\d{2}$/', (string)($fix['time'] ?? '')) ? (string)$fix['time'] : '';
-        $pdo->prepare("UPDATE matches SET termin_datum = ?, termin_zeit = ? WHERE id = ?")->execute([$datum, $zeit, $id]);
+        // Neue Spiele: Termin aus dem Spielplan übernehmen. Bei bestehenden Spielen bleibt der Termin unverändert.
+        if (!$row) {
+            $fix = is_array($m['fixed'] ?? null) ? $m['fixed'] : [];
+            $datum = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($fix['date'] ?? '')) ? (string)$fix['date'] : '';
+            $zeit = preg_match('/^\d{2}:\d{2}$/', (string)($fix['time'] ?? '')) ? (string)$fix['time'] : '';
+            $pdo->prepare("UPDATE matches SET termin_datum = ?, termin_zeit = ? WHERE id = ?")->execute([$datum, $zeit, $id]);
+        }
     }
     // Offene Spiele, die im Spielplan nicht mehr vorkommen, entfernen
     $offen = $pdo->query("SELECT id FROM matches WHERE status = 'offen'")->fetchAll();
@@ -131,6 +134,41 @@ function matches_sync(PDO $pdo, array $liste): int {
     }
     $pdo->commit();
     return count($ids);
+}
+
+// Termin, Tee-Time und Spielort festlegen: Heim-Captain (solange das Ergebnis nicht bestätigt ist) oder Admin
+function match_termin_set(PDO $pdo, string $id, array $body, ?array $captain, bool $admin): void {
+    $m = match_row($pdo, $id);
+    if (!$admin) {
+        if ($m['status'] === 'bestaetigt') {
+            fail('Das Ergebnis ist bestätigt, der Termin kann nur vom Admin geändert werden', 403);
+        }
+        if ($captain['team_id'] !== $m['home_team']) {
+            fail('Den Termin legt der Captain des Heimteams fest', 403);
+        }
+    }
+    // Der Admin darf Datum und Tee-Time leer lassen (Termin offen). Eine leere Anlage behält den bisherigen Wert.
+    $datum = trim((string)($body['datum'] ?? ''));
+    $zeit = trim((string)($body['zeit'] ?? ''));
+    $fac = trim((string)($body['facility_id'] ?? ''));
+    if (!$admin && ($datum === '' || $zeit === '')) {
+        fail('Datum und Tee-Time werden vom Heim-Captain festgelegt');
+    }
+    if ($datum !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $datum)) {
+        fail('Datum ist ungültig');
+    }
+    if ($zeit !== '' && !preg_match('/^\d{2}:\d{2}$/', $zeit)) {
+        fail('Tee-Time ist ungültig');
+    }
+    if ($fac === '') {
+        $fac = (string)$m['facility_id'];
+    }
+    if ($fac === '' || strlen($fac) > 40) {
+        fail('Spielort fehlt');
+    }
+    $pdo->prepare("UPDATE matches SET termin_datum = ?, termin_zeit = ?, facility_id = ? WHERE id = ?")
+        ->execute([$datum, $zeit, $fac, $id]);
+    audit($pdo, $admin ? 'admin' : 'captain', 'termin_gesetzt', $id, $datum . ' ' . $zeit . ' ' . $fac);
 }
 
 // Captain speichert Scores für das Heimspiel. Admin darf jederzeit ändern (wird protokolliert).

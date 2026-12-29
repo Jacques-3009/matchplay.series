@@ -535,6 +535,8 @@ function captainKarte(m){
   const tZeile = [tDatum, m.termin_zeit ? m.termin_zeit + ' Uhr' : '', tAnlage].filter(Boolean).join(' · ');
   box.appendChild(mk('div', 'muted', 'Termin: ' + (m.termin_status === 'bestaetigt' ? 'bestätigt' : 'unbestätigt') + (tZeile ? ' (' + tZeile + ')' : '')));
   box.appendChild(mk('div', 'muted', 'Ergebnis: ' + statusText(m.status)));
+  // Der Heim-Captain legt Datum, Tee-Time und Spielort fest, solange das Ergebnis nicht bestätigt ist
+  if (m.rolle === 'heim' && m.status !== 'bestaetigt') box.appendChild(terminForm(m));
   { // Fortlaufende Ergebnisanzeige (Matchbalken) wie in FOREMAT
     const ctx0 = capCtx(m);
     if (ctx0.f){
@@ -656,6 +658,30 @@ function captainKarte(m){
     box.appendChild(b);
   }
   return box;
+}
+// Termin-Formular für den Heim-Captain (Datum, Tee-Time, Spielort aus den Anlagen der Serie)
+function terminForm(m){
+  const wrap = mk('div', '');
+  wrap.style.cssText = 'margin:8px 0 10px;padding:10px;background:#f4f8fb;border-radius:4px';
+  const facs = ((window.capSetup || {}).facilities || []).map(f => `<option value="${esc(f.id)}" ${f.id === m.facility_id ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  wrap.innerHTML = `<b>Termin festlegen</b> <span class="muted">(Heim-Captain)</span>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:6px">
+      <label>Datum<br><input type="date" id="td_${esc(m.id)}" value="${esc(m.termin_datum || '')}"></label>
+      <label>Tee-Time<br><input type="time" id="tt_${esc(m.id)}" value="${esc(m.termin_zeit || '09:00')}"></label>
+      <label>Spielort<br><select id="tf_${esc(m.id)}"><option value="">– bitte wählen –</option>${facs}</select></label>
+      <button class="btn" id="tb_${esc(m.id)}">Termin speichern</button>
+    </div>`;
+  wrap.querySelector('#tb_' + m.id).onclick = () => terminSave(m.id);
+  return wrap;
+}
+async function terminSave(mid){
+  const datum = $('#td_' + mid).value, zeit = $('#tt_' + mid).value, fid = $('#tf_' + mid).value;
+  if (!datum || !zeit || !fid){ alert('Bitte Datum, Tee-Time und Spielort wählen.'); return; }
+  try {
+    await apiReq('match_termin', {method: 'PUT', id: mid, body: {datum, zeit, facility_id: fid}, captain: true});
+    alert('Termin gespeichert.');
+    loadMein();
+  } catch (e){ alert('Speichern fehlgeschlagen: ' + e.message); }
 }
 // Scorekarte als PDF: öffnet eine druckfertige Seite, im Druckdialog „Als PDF speichern“ wählen
 function capPdf(m){
@@ -1172,6 +1198,12 @@ function setFac(mid, fid){
   const vc = venueCheck(m, fid);
   if (vc && !vc.ok && !confirm(`Die Captains liegen ${Math.round(vc.d)} km auseinander (Luftlinie). Der Platz ist ${Math.round(vc.da)} km vom einen und ${Math.round(vc.db)} km vom anderen entfernt. Der Unterschied soll höchstens 20 km sein (Regelwerk 5). Trotzdem wählen?`)){ render(); return; }
   m.fac = fid; save(); render();
+  pushTermin(m);
+}
+// Termin und Anlage des Matches auf den Server schreiben (nur wenn der Admin angemeldet ist)
+function pushTermin(m){
+  if (!SRV.admin) return;
+  queue(() => apiReq('match_termin', {method: 'PUT', id: m.id, body: {datum: (m.fixed && m.fixed.date) || '', zeit: (m.fixed && m.fixed.time) || '', facility_id: m.fac || ''}}));
 }
 /* ---------- Postleitzahl und Entfernung (Regelwerk 5) ---------- */
 // PLZ → [lat, lon]. Wird aus einer Datei geladen und nicht im Browser gespeichert.
@@ -1259,6 +1291,7 @@ function addSlot(mid){
 function accSlot(mid, sid){
   const m = D.matches.find(x => x.id === mid), s = (m.slots || []).find(x => x.id === sid);
   m.fixed = {date:s.date, time:s.time, by:s.by}; save(); render();
+  pushTermin(m);
 }
 function forfeitT(mid){
   const m = D.matches.find(x => x.id === mid);
