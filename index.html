@@ -677,6 +677,7 @@ function terminForm(m){
       <label>Spielort<br><select id="tf_${esc(m.id)}"><option value="">– bitte wählen –</option>${facs}</select></label>
       <button class="btn" id="tb_${esc(m.id)}">Termin speichern</button>
     </div>`;
+  wrap.querySelectorAll('input,select,button').forEach(e => e.style.font = 'inherit');
   wrap.querySelector('#tb_' + m.id).onclick = () => terminSave(m.id);
   return wrap;
 }
