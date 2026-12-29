@@ -409,7 +409,11 @@ async function loadMein(){
   window.capS = {}; window.capM = {}; window.capVisited = {};
   box.textContent = '';
   if (!liste.length){ box.appendChild(mk('p', 'muted', 'Für dein Team sind noch keine Spiele angelegt.')); return; }
-  liste.forEach(m => { window.capM[m.id] = m; box.appendChild(captainKarte(m)); });
+  // Angezeigt wird nur die aktuelle Begegnung: das erste Spiel, dessen Ergebnis noch nicht bestätigt ist.
+  // Sind alle bestätigt, bleibt das letzte Spiel stehen.
+  const aktuell = liste.find(m => m.status !== 'bestaetigt') || liste[liste.length - 1];
+  window.capM[aktuell.id] = aktuell;
+  box.appendChild(captainKarte(aktuell));
   // PDF-Buttons für bestätigte Matches oben rechts in der Zeile „Mein Team“
   const pdfBox = $('#meinPdf');
   if (pdfBox){
