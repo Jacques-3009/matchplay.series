@@ -457,10 +457,14 @@ function captainKarte(m){
         window.capVisited[m.id].add(h);
       }
       // Übersicht: alle 18 Löcher
-      let g = `<div style="overflow-x:auto"><table><tr><th>Spieler</th>${[...Array(18)].map((_, i) => `<th${i === h ? ' style="background:#dfe9f5"' : ''}>${i + 1}</th>`).join('')}<th>Σ</th></tr>`;
+      const SEL = i => i === h ? ' style="background:#dfe9f5"' : '';
+      const SUB = v => `<td style="background:#f2ead8"><b>${v}</b></td>`;
+      const sumA = (arr, a, b) => { const v = arr.slice(a, b).filter(x => Number.isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) : ''; };
+      let g = `<div style="overflow-x:auto"><table><tr><th>Spieler</th>${[...Array(18)].map((_, i) => `<th${SEL(i)}>${i + 1}</th>${i === 8 ? '<th style="background:#f2ead8">Out</th>' : ''}`).join('')}<th style="background:#d4a017;color:#fff">In</th></tr>`;
       const hp = i => Array.isArray(f.hp) ? f.hp[i] : '–';
-      g += `<tr><td class="muted">Par</td>${[...Array(18)].map((_, i) => `<td${i === h ? ' style="background:#dfe9f5"' : ''}>${hp(i)}</td>`).join('')}<td><b>${Array.isArray(f.hp) ? f.hp.reduce((s, x) => s + x, 0) : ''}</b></td></tr>`;
-      g += `<tr><td class="muted">Stroke Index</td>${f.si.map((v, i) => `<td class="muted"${i === h ? ' style="background:#dfe9f5"' : ''}>${v}</td>`).join('')}<td></td></tr>`;
+      const hpAll = Array.isArray(f.hp) ? f.hp : [];
+      g += `<tr><td class="muted">Par</td>${[...Array(18)].map((_, i) => `<td${SEL(i)}>${hp(i)}</td>${i === 8 ? SUB(sumA(hpAll, 0, 9)) : ''}`).join('')}${SUB(sumA(hpAll, 0, 18))}</tr>`;
+      g += `<tr><td class="muted">Stroke Index</td>${f.si.map((v, i) => `<td class="muted"${SEL(i)}>${v}</td>${i === 8 ? '<td></td>' : ''}`).join('')}<td></td></tr>`;
       // Ergebnis-Farben wie FOREMAT: Eagle, Birdie, Par, Bogey, Doppelbogey und mehr
       const TYP = {eagle: ['#f0b90b', '#000', '50%'], birdie: ['#d32f2f', '#fff', '50%'], par: ['#dcedc8', '#000', '3px'], bogey: ['#cfe3f5', '#000', '3px'], double: ['#0b3a5b', '#fff', '3px']};
       const typ = (v, par) => { if (v == null || !Number.isFinite(par)) return null; const d = v - par; return d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : 'double'; };
@@ -475,15 +479,14 @@ function captainKarte(m){
         g += `<tr><td class="muted">Vorgabe ${ctx.ph[p]}</td>` + [...Array(18)].map((_, hh) => {
           const k = strokes(ctx.ph[p], hh, f); let s = '';
           for (let j = 0; j < k; j++) s += '<span style="display:inline-block;width:3px;height:12px;background:#0b3a5b;margin:0 1px"></span>';
-          return `<td${hh === h ? ' style="background:#dfe9f5"' : ''}>${s}</td>`;
+          return `<td${SEL(hh)}>${s}</td>${hh === 8 ? '<td></td>' : ''}`;
         }).join('') + `<td><b>${ctx.ph[p]}</b></td></tr>`;
-        // Ergebnis-Zeile
-        let sum = 0;
+        // Ergebnis-Zeile mit Out (Loch 1–9) und In (gesamt)
+        const col = S.map(r => r[p]);
         g += `<tr><td><b>${esc(n)}</b></td>` + S.map((r, hh) => {
-          if (r[p] != null) sum += r[p];
           const t = typ(r[p], f.hp ? f.hp[hh] : NaN); if (t) cnt[t]++;
-          return `<td${hh === h ? ' style="background:#dfe9f5"' : ''}>${kasten(r[p], f.hp ? f.hp[hh] : NaN)}</td>`;
-        }).join('') + `<td><b>${sum || ''}</b></td></tr>`;
+          return `<td${SEL(hh)}>${kasten(r[p], f.hp ? f.hp[hh] : NaN)}</td>${hh === 8 ? SUB(sumA(col, 0, 9)) : ''}`;
+        }).join('') + SUB(sumA(col, 0, 18)) + '</tr>';
       });
       g += '</table></div>';
       box.insertAdjacentHTML('beforeend', g);
