@@ -528,8 +528,7 @@ function msCell(up, lab){
 }
 function captainKarte(m){
   const box = mk('div', 'spiel'); box.id = 'spiel_' + m.id;
-  box.appendChild(mk('div', 'paarung', teamName(m.home_team) + ' – ' + teamName(m.away_team)));
-  box.appendChild(mk('div', 'muted', m.rolle === 'heim' ? 'Heimspiel: Scores trägt euer Captain ein' : 'Auswärtsspiel: Ergebnis des Gegners bestätigen'));
+  box.appendChild(mk('div', 'paarung', teamName(m.home_team) + ' gegen ' + teamName(m.away_team)));
   box.appendChild(mk('div', 'muted', 'Status: ' + statusText(m.status)));
   { // Fortlaufende Ergebnisanzeige (Matchbalken) wie in FOREMAT
     const ctx0 = capCtx(m);
