@@ -1252,7 +1252,12 @@ function platzieren(sizes){
   return grp;
 }
 function draw(){
-  if (!(D.groups.length && D.groups.every(g => !g.teams.length))) return drawOld();
+  // Ohne leeres Gerüst wird es automatisch angelegt (bestehende Gruppen werden nach Rückfrage ersetzt)
+  if (!(D.groups.length && D.groups.every(g => !g.teams.length))){
+    if (D.matches.length && !confirm('Vorhandene Gruppen, Matches und Ergebnisse werden neu gelost. Fortfahren?')) return;
+    D.groups = [3, 3, 3, 3, 3, 3, 2].map((s, k) => ({id: 'g' + (k + 1), name: 'Gruppe ' + (k + 1), teams: [], size: s}));
+    D.matches = []; D.scores = {}; D.open = null;
+  }
   const sizes = D.groups.map(g => g.size || 3);
   const total = sizes.reduce((a, b) => a + b, 0);
   const pool = auslosePool();
