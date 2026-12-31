@@ -1165,13 +1165,13 @@ function vTeams(){
   <select id="t1">${opts}</select> <select id="t2">${opts}</select>
   <input id="tn" placeholder="Teamname (optional)"> <input id="tplz" class="s" maxlength="5" placeholder="PLZ Captain"> <button class="btn" onclick="addT()">Team bilden</button></div>
   <div class="card"><table><tr><th>Team</th><th>Spieler</th><th></th></tr>
-  ${D.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span> · Club <select onchange="setClub('${t.id}', this.value)"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${t.club === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  ${D.teams.map(t => t.ph ? phRow(t) : `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span> · Club <select onchange="setClub('${t.id}', this.value)"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${t.club === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <br><span class="muted">Ersatz (max. 2):</span> ${(t.subs || []).map(id => `${nm(id)} <button class="btn r" onclick="delSub('${t.id}','${id}')">×</button>`).join(', ') || '–'}
     ${(t.subs || []).length < 2 ? `<br><select id="sub_${t.id}">${free.map(p => `<option value="${p.id}">${esc(p.name)} (${p.hcp})</option>`).join('')}</select> <button class="btn" onclick="addSub('${t.id}')">Ersatz eintragen</button>` : ''}</td>
     <td><button class="btn r" onclick="delT('${t.id}')">Entfernen</button></td></tr>`).join('')}
   </table><p class="muted">${D.teams.length} Teams</p>
   <h3>Gruppen</h3><p class="muted">Phase 2: 20 Teams (10 Club-Gewinner, 10 Club-Verlierer) in 7 Gruppen: 6 Gruppen mit je 3 Teams (3 Matches) und 1 Gruppe mit 2 Teams (1 Match). Aktuell: ${D.groups.length} Gruppen.</p>
-  <button class="btn" onclick="gerueste()">Gruppen-Gerüst anlegen</button> <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}<div id="capBox"></div>`;
+  <button class="btn" onclick="platzhalterAnlegen()">Platzhalter anlegen</button> <button class="btn" onclick="gerueste()">Gruppen-Gerüst anlegen</button> <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}<div id="capBox"></div>`;
 }
 function addT(){
   const a = $('#t1').value, b = $('#t2').value;
@@ -1189,6 +1189,41 @@ function resetG(silent){
   if (!silent && !confirm('Gruppen, Matches und alle Ergebnisse löschen?')) return;
   D.groups = []; D.matches = []; D.scores = {}; D.open = null; save(); render();
 }
+// Platzhalter: je Club ein Siegerteam und ein 2. Platz. Sie werden ausgelost und später durch das echte Team ersetzt.
+const PH_CLUBS = ['Kiawah', 'Bachgrund', 'Trages', 'Gernsheim', 'St. Wendel', 'Dackenheim', 'Dreihof', 'Karlsruhe', 'Biblis', 'Lufthansa'];
+function platzhalterAnlegen(){
+  if (D.teams.some(t => t.ph)){ alert('Die Platzhalter sind bereits angelegt.'); return; }
+  PH_CLUBS.forEach((c, k) => {
+    D.teams.push({id: 'ph' + (k + 1) + 's', name: 'Siegerteam ' + c, p: [], plz: '', club: k + 1, ph: true});
+    D.teams.push({id: 'ph' + (k + 1) + 'z', name: '2. Platz ' + c, p: [], plz: '', club: k + 1, ph: true});
+  });
+  save(); render();
+}
+// Auslosungs-Pool: die Platzhalter, solange sie existieren, sonst alle Teams
+function auslosePool(){
+  const ph = D.teams.filter(t => t.ph);
+  return ph.length ? ph : D.teams;
+}
+// Ein echtes Team ersetzt einen Platzhalter. Es übernimmt dessen Club und Platz in Gruppen und Paarungen.
+function ersetzePlatz(phId){
+  const ph = D.teams.find(t => t.id === phId);
+  const realId = ($('#ers_' + phId) || {}).value;
+  if (!ph || !realId){ alert('Bitte zuerst ein Team wählen.'); return; }
+  const real = D.teams.find(t => t.id === realId);
+  if (!confirm(`„${ph.name}“ wird durch „${real.name}“ ersetzt. Fortfahren?`)) return;
+  real.club = ph.club;
+  D.groups.forEach(g => g.teams = g.teams.map(x => x === phId ? realId : x));
+  D.matches.forEach(m => { if (m.a === phId) m.a = realId; if (m.b === phId) m.b = realId; if (m.home === phId) m.home = realId; });
+  D.teams = D.teams.filter(t => t.id !== phId);
+  save(); render();
+}
+// Zeile eines Platzhalters in der Teamliste
+function phRow(t){
+  const frei = D.teams.filter(x => !x.ph && !D.groups.some(g => g.teams.includes(x.id)));
+  return `<tr style="background:#f4f7f8"><td><i>${esc(t.name)}</i></td><td class="muted">Platzhalter · Club ${t.club}</td><td>
+    <select id="ers_${t.id}"><option value="">Team wählen</option>${frei.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+    <button class="btn" onclick="ersetzePlatz('${t.id}')">Einsetzen</button></td></tr>`;
+}
 // Gruppen-Gerüst: 7 leere Gruppen (6 × 3 Plätze, 1 × 2 Plätze). Die Auslosung füllt die Plätze.
 function gerueste(){
   if (D.matches.length && !confirm('Vorhandene Gruppen, Matches und Ergebnisse werden durch ein leeres Gerüst ersetzt. Fortfahren?')) return;
@@ -1205,7 +1240,7 @@ function setClub(id, v){
 // Ein zufälliger Verteilungsversuch: kein Team kommt in eine Gruppe mit einem Team desselben Clubs
 function platzieren(sizes){
   const clubOf = id => (D.teams.find(t => t.id === id) || {}).club;
-  const ids = D.teams.map(t => t.id);
+  const ids = auslosePool().map(t => t.id);
   for (let i = ids.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   const grp = sizes.map(() => []);
   for (const id of ids){
@@ -1220,8 +1255,9 @@ function draw(){
   if (!(D.groups.length && D.groups.every(g => !g.teams.length))) return drawOld();
   const sizes = D.groups.map(g => g.size || 3);
   const total = sizes.reduce((a, b) => a + b, 0);
-  if (D.teams.length !== total){ alert(`Für die Auslosung braucht es genau ${total} Teams (aktuell ${D.teams.length}).`); return; }
-  if (D.teams.some(t => !t.club)){ alert('Bitte jedem Team seinen Club zuweisen (Reiter „Teams & Gruppen“).'); return; }
+  const pool = auslosePool();
+  if (pool.length !== total){ alert(`Für die Auslosung braucht es genau ${total} Teams oder Platzhalter (aktuell ${pool.length}).`); return; }
+  if (pool.some(t => !t.club)){ alert('Bitte jedem Team seinen Club zuweisen (Reiter „Teams & Gruppen“).'); return; }
   if (D.matches.length && !confirm('Matches und Ergebnisse werden neu gelost. Fortfahren?')) return;
   let seat = null;
   for (let v = 0; v < 5000 && !seat; v++) seat = platzieren(sizes);
