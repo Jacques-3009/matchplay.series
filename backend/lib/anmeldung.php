@@ -1,6 +1,6 @@
 <?php
 // Einladungslink und Team-Anmeldung (öffentlich), Freigabe durch den Admin.
-// Der Einladungs-Token wird nur als Hash gespeichert. Anmeldungen bleiben, bis der Admin sie bearbeitet.
+// Der Einladungs-Token wird nur als Hash gespeichert. Aufbewahrung siehe anmeldungen_aufraeumen().
 
 // Einladung ohne Frist: ein aktiver Link, neuer Link ersetzt den alten
 function einladung_status(PDO $pdo): array {
@@ -90,8 +90,37 @@ function anmeldung_speichern(PDO $pdo, array $body): void {
     audit($pdo, 'anmeldung', 'anmeldung_eingegangen', '', '');
 }
 
+// Aufbewahrung: nicht übernommene Anmeldungen (offen, abgelehnt) werden 90 Tage nach Eingang gelöscht.
+// Übernommene Anmeldungen verlieren nach 90 Tagen E-Mail und Handy; Name und HCP bleiben als Teamdaten.
+// Freigegebene Anmeldungen bleiben, bis der Admin sie übernimmt oder ablehnt.
+function anmeldungen_aufraeumen(PDO $pdo): void {
+    $grenze = time() - 90 * 86400;
+    $pdo->prepare("DELETE FROM anmeldungen WHERE created < ? AND status IN ('offen', 'abgelehnt')")
+        ->execute([$grenze]);
+    $st = $pdo->prepare("SELECT id, payload FROM anmeldungen WHERE created < ? AND status = 'uebernommen'");
+    $st->execute([$grenze]);
+    foreach ($st->fetchAll() as $r) {
+        $p = json_decode((string)$r['payload'], true) ?: [];
+        if (!isset($p['spieler']) || !is_array($p['spieler'])) {
+            continue;
+        }
+        $geaendert = false;
+        foreach ($p['spieler'] as $i => $s) {
+            if (array_key_exists('email', $s) || array_key_exists('handy', $s)) {
+                unset($p['spieler'][$i]['email'], $p['spieler'][$i]['handy']);
+                $geaendert = true;
+            }
+        }
+        if ($geaendert) {
+            $pdo->prepare("UPDATE anmeldungen SET payload = ? WHERE id = ?")
+                ->execute([json_encode($p, JSON_UNESCAPED_UNICODE), $r['id']]);
+        }
+    }
+}
+
 // Alle Anmeldungen für den Admin
 function anmeldungen_liste(PDO $pdo): array {
+    anmeldungen_aufraeumen($pdo);
     $out = [];
     foreach ($pdo->query("SELECT * FROM anmeldungen ORDER BY created DESC")->fetchAll() as $r) {
         $p = json_decode((string)$r['payload'], true) ?: [];
