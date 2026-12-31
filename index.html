@@ -52,7 +52,23 @@ footer{max-width:1150px;margin:auto;padding:0 16px 24px;font-size:12px;color:#4d
 .cgrid tr.hometeam td{background:#eef5fb}
 .cgrid tr.hometeam td:first-child{background:#eef5fb}
 .cgrid td, .cgrid th{text-align:center}
-.cgrid td:first-child, .cgrid th:first-child{text-align:left}</style>
+.cgrid td:first-child, .cgrid th:first-child{text-align:left}
+/* Handy/Tablet: schmalere Ränder, Tabellen seitlich scrollbar, Eingaben mit 16 px (iPhone zoomt sonst beim Antippen) */
+@media (max-width:640px){
+  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  main{padding:10px 8px}
+  header{padding:12px 14px}
+  header h1{font-size:17px}
+  header p{font-size:12px}
+  nav{padding:6px 8px;gap:3px}
+  nav button{padding:7px 9px;font-size:13px}
+  .card{padding:10px 10px;margin:8px 0}
+  table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+  th,td{font-size:13px;padding:4px 5px}
+  input,select,textarea{font-size:16px;max-width:100%}
+  .btn{padding:8px 10px;font-size:15px}
+  .card > div[style*="display:flex"]{flex-wrap:wrap}
+}</style>
 </head>
 <body>
 <header>
