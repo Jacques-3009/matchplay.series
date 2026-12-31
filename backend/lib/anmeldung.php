@@ -90,13 +90,19 @@ function anmeldung_speichern(PDO $pdo, array $body): void {
     audit($pdo, 'anmeldung', 'anmeldung_eingegangen', '', '');
 }
 
-// Aufbewahrung: nicht übernommene Anmeldungen (offen, abgelehnt) werden 90 Tage nach Eingang gelöscht.
-// Übernommene Anmeldungen verlieren nach 90 Tagen E-Mail und Handy; Name und HCP bleiben als Teamdaten.
-// Freigegebene Anmeldungen bleiben, bis der Admin sie übernimmt oder ablehnt.
+// Aufbewahrung:
+// - Abgelehnte Anmeldungen werden 90 Tage nach Eingang gelöscht.
+// - Offene und freigegebene Anmeldungen bleiben bis zur Entscheidung des Organisators erhalten.
+//   Spätestens 90 Tage nach Ende der Gruppenphase (05.09.2027) werden sie gelöscht.
+// - Übernommene Anmeldungen verlieren 90 Tage nach Eingang E-Mail und Handy; Name und HCP bleiben als Teamdaten.
 function anmeldungen_aufraeumen(PDO $pdo): void {
     $grenze = time() - 90 * 86400;
-    $pdo->prepare("DELETE FROM anmeldungen WHERE created < ? AND status IN ('offen', 'abgelehnt')")
+    $pdo->prepare("DELETE FROM anmeldungen WHERE created < ? AND status = 'abgelehnt'")
         ->execute([$grenze]);
+    $endeSerie = strtotime('2027-09-05') + 90 * 86400;
+    if (time() >= $endeSerie) {
+        $pdo->exec("DELETE FROM anmeldungen WHERE status IN ('offen', 'freigegeben')");
+    }
     $st = $pdo->prepare("SELECT id, payload FROM anmeldungen WHERE created < ? AND status = 'uebernommen'");
     $st->execute([$grenze]);
     foreach ($st->fetchAll() as $r) {
