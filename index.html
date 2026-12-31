@@ -1224,9 +1224,35 @@ function assignHomes(gid){
 }
 
 /* ---------- Spielplan & Scorekarten ---------- */
+// Turnierbaum als Schaubild: Vorrunde (eine Club-Übersicht, in jedem Club gleich), Gruppenphase, Finale
+function vTurnierbaum(){
+  const slot = t => `<div style="border:1px solid #bbb;border-radius:4px;padding:4px 8px;font-size:13px;background:#fff;white-space:nowrap">${t}</div>`;
+  const pair = (a, b) => `<div style="display:flex;flex-direction:column;gap:4px">${slot(a)}${slot(b)}</div>`;
+  const col = (titel, inhalt) => `<div style="display:flex;flex-direction:column;gap:6px;min-width:150px">
+    <div class="muted" style="font-size:12px;text-align:center">${titel}</div>
+    <div style="display:flex;flex-direction:column;justify-content:space-around;gap:12px;flex:1">${inhalt}</div></div>`;
+  const vf = [0, 1, 2, 3].map(i => pair(`Team ${2 * i + 1}`, `Team ${2 * i + 2}`)).join('');
+  const hf = [0, 1].map(i => pair(`Sieger VF ${2 * i + 1}`, `Sieger VF ${2 * i + 2}`)).join('');
+  const cf = pair('Sieger HF 1', 'Sieger HF 2');
+  const ende = `<div style="display:flex;flex-direction:column;gap:6px">${slot('<b>Club-Gewinner</b>')}${slot('<b>Club-Verlierer</b> (Finalverlierer)')}</div>`;
+  const box = (titel, text) => `<div style="border:1px solid #bbb;border-radius:6px;padding:8px 10px;flex:1;min-width:180px;background:#fff">
+    <b>${titel}</b><br><span class="muted" style="font-size:13px">${text}</span></div>`;
+  const pfeil = '<div style="align-self:center;font-size:20px">→</div>';
+  return `<div class="card"><h3>Turnierbaum</h3>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-bottom:14px">
+    ${box('1. Vorrunde', 'In jedem Golf-Absolute-Club: 8 Teams, K.-o. bis zum Club-Finale')}${pfeil}
+    ${box('2. Gruppenphase', '20 Teams (10 Club-Gewinner, 10 Club-Verlierer) in 7 Gruppen')}${pfeil}
+    ${box('3. Finale', '8 Teams: 7 Gruppensieger und bester Gruppenzweiter, Marrakesch')}
+  </div>
+  <h4>Vorrunde im Club (Übersicht)</h4>
+  <div style="display:flex;gap:18px;overflow-x:auto;padding-bottom:6px">${col('Viertelfinale', vf)}${col('Halbfinale', hf)}${col('Club-Finale', cf)}${col('Ergebnis', ende)}</div>
+  <p class="muted" style="font-size:12px;margin-top:10px">Die Vorrunde wird in den Clubs gespielt und in der App nicht erfasst. Der Club-Gewinner und der Club-Verlierer kommen in die Gruppenphase.</p>
+  </div>`;
+}
 function vPlan(){
-  if (!D.groups.length) return '<div class="card">Noch keine Gruppen. Zuerst unter „Teams &amp; Gruppen“ auslosen.</div>';
-  return zeitraumUI() + D.groups.map(g => `<div class="card"><h3>${g.name}</h3>
+  const baum = vTurnierbaum();
+  if (!D.groups.length) return baum + '<div class="card">Noch keine Gruppen. Zuerst unter „Teams &amp; Gruppen“ auslosen.</div>';
+  return baum + zeitraumUI() + D.groups.map(g => `<div class="card"><h3>${g.name}</h3>
   <table><tr><th>Match</th><th>Anlage</th><th>Stand</th><th></th></tr>
   ${D.matches.filter(m => m.group === g.id).map(m => { const s = mstate(m); return `<tr>
     <td>${vs(m)}<br>${terminZeile(m)}</td>
