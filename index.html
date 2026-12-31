@@ -1165,13 +1165,13 @@ function vTeams(){
   <select id="t1">${opts}</select> <select id="t2">${opts}</select>
   <input id="tn" placeholder="Teamname (optional)"> <input id="tplz" class="s" maxlength="5" placeholder="PLZ Captain"> <button class="btn" onclick="addT()">Team bilden</button></div>
   <div class="card"><table><tr><th>Team</th><th>Spieler</th><th></th></tr>
-  ${D.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span>
+  ${D.teams.map(t => `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span> · Club <select onchange="setClub('${t.id}', this.value)"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${t.club === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
     <br><span class="muted">Ersatz (max. 2):</span> ${(t.subs || []).map(id => `${nm(id)} <button class="btn r" onclick="delSub('${t.id}','${id}')">×</button>`).join(', ') || '–'}
     ${(t.subs || []).length < 2 ? `<br><select id="sub_${t.id}">${free.map(p => `<option value="${p.id}">${esc(p.name)} (${p.hcp})</option>`).join('')}</select> <button class="btn" onclick="addSub('${t.id}')">Ersatz eintragen</button>` : ''}</td>
     <td><button class="btn r" onclick="delT('${t.id}')">Entfernen</button></td></tr>`).join('')}
   </table><p class="muted">${D.teams.length} Teams</p>
   <h3>Gruppen</h3><p class="muted">Phase 2: 20 Teams (10 Club-Gewinner, 10 Club-Verlierer) in 7 Gruppen: 6 Gruppen mit je 3 Teams (3 Matches) und 1 Gruppe mit 2 Teams (1 Match). Aktuell: ${D.groups.length} Gruppen.</p>
-  <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}<div id="capBox"></div>`;
+  <button class="btn" onclick="gerueste()">Gruppen-Gerüst anlegen</button> <button class="btn" onclick="draw()">Gruppen auslosen</button> <button class="btn r" onclick="resetG()">Gruppen zurücksetzen</button></div>${plzCard()}<div id="capBox"></div>`;
 }
 function addT(){
   const a = $('#t1').value, b = $('#t2').value;
@@ -1189,7 +1189,54 @@ function resetG(silent){
   if (!silent && !confirm('Gruppen, Matches und alle Ergebnisse löschen?')) return;
   D.groups = []; D.matches = []; D.scores = {}; D.open = null; save(); render();
 }
+// Gruppen-Gerüst: 7 leere Gruppen (6 × 3 Plätze, 1 × 2 Plätze). Die Auslosung füllt die Plätze.
+function gerueste(){
+  if (D.matches.length && !confirm('Vorhandene Gruppen, Matches und Ergebnisse werden durch ein leeres Gerüst ersetzt. Fortfahren?')) return;
+  const sizes = [3, 3, 3, 3, 3, 3, 2];
+  D.groups = sizes.map((s, k) => ({id: 'g' + (k + 1), name: 'Gruppe ' + (k + 1), teams: [], size: s}));
+  D.matches = []; D.scores = {}; D.open = null;
+  save(); render();
+}
+// Club-Zuordnung eines Teams (für die Trennung gleicher Clubs in der Auslosung)
+function setClub(id, v){
+  const t = D.teams.find(x => x.id === id);
+  if (t){ t.club = v ? Number(v) : null; save(); render(); }
+}
+// Ein zufälliger Verteilungsversuch: kein Team kommt in eine Gruppe mit einem Team desselben Clubs
+function platzieren(sizes){
+  const clubOf = id => (D.teams.find(t => t.id === id) || {}).club;
+  const ids = D.teams.map(t => t.id);
+  for (let i = ids.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const grp = sizes.map(() => []);
+  for (const id of ids){
+    const club = clubOf(id);
+    const ok = grp.map((g, k) => k).filter(k => grp[k].length < sizes[k] && !grp[k].some(x => clubOf(x) === club));
+    if (!ok.length) return null;
+    grp[ok[Math.floor(Math.random() * ok.length)]].push(id);
+  }
+  return grp;
+}
 function draw(){
+  if (!(D.groups.length && D.groups.every(g => !g.teams.length))) return drawOld();
+  const sizes = D.groups.map(g => g.size || 3);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  if (D.teams.length !== total){ alert(`Für die Auslosung braucht es genau ${total} Teams (aktuell ${D.teams.length}).`); return; }
+  if (D.teams.some(t => !t.club)){ alert('Bitte jedem Team seinen Club zuweisen (Reiter „Teams & Gruppen“).'); return; }
+  if (D.matches.length && !confirm('Matches und Ergebnisse werden neu gelost. Fortfahren?')) return;
+  let seat = null;
+  for (let v = 0; v < 5000 && !seat; v++) seat = platzieren(sizes);
+  if (!seat){ alert('Keine Verteilung ohne gleichen Club in einer Gruppe gefunden. Bitte die Club-Zuordnung prüfen.'); return; }
+  D.groups = sizes.map((s, k) => ({id: 'g' + (k + 1), name: 'Gruppe ' + (k + 1), teams: seat[k], size: s}));
+  D.matches = []; D.scores = {}; D.open = null;
+  const fid = D.facilities[0].id;
+  D.groups.forEach(g => {
+    for (let i = 0; i < g.teams.length; i++) for (let j = i + 1; j < g.teams.length; j++)
+      D.matches.push({id: uid(), group: g.id, a: g.teams[i], b: g.teams[j], fac: fid});
+    assignHomes(g.id);
+  });
+  save(); render();
+}
+function drawOld(){
   const ids = D.teams.map(t => t.id);
   if (ids.length < 2){ alert('Für eine Gruppe braucht es mindestens 2 Teams.'); return; }
   if (D.matches.length && !confirm('Vorhandene Gruppen, Matches und Ergebnisse werden ersetzt. Fortfahren?')) return;
@@ -1253,7 +1300,7 @@ function vTurnierbaum(){
 function vPlan(){
   const baum = vTurnierbaum();
   if (!D.groups.length) return baum + '<div class="card">Noch keine Gruppen. Zuerst unter „Teams &amp; Gruppen“ auslosen.</div>';
-  return baum + zeitraumUI() + D.groups.map(g => `<div class="card"><h3>${g.name}</h3>
+  return baum + zeitraumUI() + D.groups.map(g => !g.teams.length ? `<div class="card"><h3>${g.name}</h3><p class="muted">${g.size || 3} Plätze, wird am 15.07.2027 ausgelost.</p></div>` : `<div class="card"><h3>${g.name}</h3>
   <table><tr><th>Match</th><th>Anlage</th><th>Stand</th><th></th></tr>
   ${D.matches.filter(m => m.group === g.id).map(m => { const s = mstate(m); return `<tr>
     <td>${vs(m)}<br>${terminZeile(m)}</td>
