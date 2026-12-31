@@ -66,7 +66,7 @@ footer{max-width:1150px;margin:auto;padding:0 16px 24px;font-size:12px;color:#4d
 
 <script>
 const KEY = 'gaMatchplay2027';
-const TABS = [['anlagen','Anlagen'],['spieler','Spieler'],['teams','Teams & Gruppen'],['plan','Spielplan & Scorekarten'],['tabelle','Tabelle'],['regeln','Regelwerk'],['finale','Finale 2027'],['kalk','Kalkulation'],['sicherung','Sicherung']];
+const TABS = [['anlagen','Anlagen'],['spieler','Spieler'],['teams','Teams & Gruppen'],['plan','Spielplan & Scorekarten'],['tabelle','Tabelle'],['regeln','Regelwerk'],['clubinfo','Club-Info'],['finale','Finale 2027'],['kalk','Kalkulation'],['sicherung','Sicherung']];
 // Werte aus FOREMAT (Herren Gelb, 18 Loch). Ohne Eintrag: Platzhalter und Hinweis.
 const FAC = [
   {name:'Golfpark Trages (Freigericht)', note:'Daten fehlen'},
@@ -239,7 +239,7 @@ function go(t){ D.tab = t; D.open = null; save(); render(); if (t === 'plan') qu
    Captain: persönlicher Link mit Token; das Gerät merkt sich ihn. Ohne Server gibt es keine Rechte. */
 const API = 'backend/api.php';
 const CAP_KEY = 'gaCaptainToken';
-const PLAYER_TABS = ['tabelle','plan','regeln','finale','impressum','datenschutz'];
+const PLAYER_TABS = ['tabelle','plan','regeln','clubinfo','finale','impressum','datenschutz'];
 const LEGAL_PAGES = ['impressum','datenschutz','nutzung','login'];
 const SETUP_KEYS = ['facilities','players','teams','groups','zeitraum','kalk','pct','fin'];
 const SRV = {admin: false};
@@ -883,7 +883,7 @@ function render(){
   if (!tabOk(D.tab)) D.tab = 'tabelle';
   $('#nav').innerHTML = visibleTabs().map(([k,l]) => `<button class="${D.tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')
     + `<button style="background:#fff;color:#4d5c66;border:1px solid #b6c0c5" onclick="setRole('${D.role==='admin'?'spieler':'admin'}')">${D.role==='admin'?'Zur Spieleransicht':'Admin-Ansicht'}</button>`;
-  const views = {anlagen:vAnl, spieler:vSp, teams:vTeams, plan:vPlan, tabelle:vTab, finale:vFinale, regeln:vRegeln, kalk:vKalk, sicherung:vSi, impressum:vImpressum, datenschutz:vDatenschutz, nutzung:vNutzung, login:vLogin, mein:vMein};
+  const views = {anlagen:vAnl, spieler:vSp, teams:vTeams, plan:vPlan, tabelle:vTab, finale:vFinale, regeln:vRegeln, clubinfo:vClubInfo, kalk:vKalk, sicherung:vSi, impressum:vImpressum, datenschutz:vDatenschutz, nutzung:vNutzung, login:vLogin, mein:vMein};
   $('#main').innerHTML = views[D.tab]();
   afterRender();
   if (sessionStorage.getItem('aktMsg')){ sessionStorage.removeItem('aktMsg'); setTimeout(() => alert('Aktualisiert: Die neueste Version der App ist geladen. Deine Daten sind unverändert.'), 300); }
@@ -1718,6 +1718,28 @@ function vRegeln(){
     'Bei Gleichstand entscheidet ein Stechen nach Stroke Index.',
     'Leistungen: TEMA Golf übernimmt zusammen mit dem Marokkanischen Fremdenverkehrsamt und der Agentur PREMIUM Golf Travel die Kosten vor Ort (4 Übernachtungen im Hotel Du Golf, All Inclusive, alle Transfers einschließlich Flughafentransfers, alle Greenfees). Die Anreise einschließlich Golfgepäck erfolgt auf eigene Kosten. Verlängerungsnächte oder eine frühere Anreise sind auf eigene Kosten möglich.'
   ])}</ul>
+  </div>`;
+}
+
+// Info für die Golf-Absolute-Clubs: einseitiger Text und FAQ (öffentlich)
+function vClubInfo(){
+  return `<div class="card"><h3>Club-Info: Race to Marrakesch 2027</h3>
+  <p>Wer das Club-Finale gewinnt oder verliert, hat sich einen Startplatz für die Gruppenphase erspielt. Die Teilnahme am Race to Marrakesch ist freiwillig, wir wünschen sie uns aber sehr. Das Finale in Marrakesch ist das Ziel der Serie.</p>
+  <ul>
+    <li><b>Vorrunde im Club:</b> 16 Teams, K.-o. ab dem Achtelfinale bis zum Club-Finale. Die Spielgebühr im Club beträgt 10,00 EUR je Spiel und Spieler, auch im Club-Finale.</li>
+    <li><b>Startrecht:</b> Club-Gewinner und Club-Verlierer kommen in die Gruppenphase des Race.</li>
+    <li><b>Anmeldung:</b> nach dem Club-Finale über den Registrierungslink, den die Organisation (TEMA Golf) den Teams sendet.</li>
+    <li><b>Teilnahmegebühr:</b> 148,00 EUR pro Spieler. Die im Club bezahlten Spielgebühren werden abgezogen, sodass der Zahlbetrag entsprechend niedriger ist. Nachrücker ohne Vorrunde zahlen 198,00 EUR.</li>
+    <li><b>Zahlung:</b> bis 23.07.2027 laut Zeitplan.</li>
+  </ul>
+  <h3>Häufige Fragen</h3>
+  <p><b>Muss ich am Race teilnehmen?</b><br>Nein. Die Teilnahme ist freiwillig. Wer sich nicht anmeldet, gibt den Platz an das nächste Team des Clubs weiter.</p>
+  <p><b>Was kostet die Teilnahme?</b><br>148,00 EUR pro Spieler, abzüglich der Spielgebühren, die im Club bereits bezahlt wurden (10,00 EUR je Spiel und Spieler).</p>
+  <p><b>Wer zahlt, wenn wir als Nachrücker einsteigen?</b><br>Nachrücker ohne Vorrunde zahlen 198,00 EUR pro Person, ohne Abzug.</p>
+  <p><b>Bis wann muss ich mich anmelden?</b><br>Nach dem Club-Finale über den Registrierungslink. Bis zur Gruppenauslosung am 19.07.2027 kann ein Spieler aus demselben Club ersetzen.</p>
+  <p><b>Was ist im Finale enthalten?</b><br>Für alle Finalteilnehmer übernimmt TEMA Golf zusammen mit dem Marokkanischen Fremdenverkehrsamt und PREMIUM Golf Travel die Kosten vor Ort. Details stehen auf der Seite „Finale 2027“.</p>
+  <p><b>Kann ich zurücktreten?</b><br>Ja, nach den Bedingungen in den Nutzungsbedingungen (Erstattung abhängig vom Zeitpunkt des Rücktritts).</p>
+  <p><b>Wer ist Ansprechpartner?</b><br>info@tema.golf</p>
   </div>`;
 }
 
