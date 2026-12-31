@@ -999,6 +999,17 @@ function impAnl(file){
         if (holeList && holeList.length === 18 && holeList.every(h => Number.isFinite(+h.par) && +h.par > 0)){
           vals.hp = holeList.map(h => +h.par); vals.par = vals.hp.reduce((s, x) => s + x, 0);
         }
+        // Längen pro Loch je Abschlag (Gelb, Rot). Fehlen sie in der Datei, bleiben die bisherigen Werte.
+        const lenVon = (name) => {
+          const t = (c.tees || []).find(x => x.gender === 'M' && new RegExp(name, 'i').test(x.name || ''))
+                 || (c.tees || []).find(x => new RegExp(name, 'i').test(x.name || ''));
+          const a = t && Array.isArray(t.lengths) && t.lengths.length === 18 ? t.lengths.map(Number) : null;
+          if (!a || a.some(x => !Number.isFinite(x) || x < 50 || x > 700)) return null;
+          return c.unit === 'yd' ? a.map(x => Math.round(x * 0.9144)) : a;
+        };
+        const lg = lenVon('gelb'), lr = lenVon('rot');
+        if (lg) vals.lenG = lg;
+        if (lr) vals.lenR = lr;
         if (f){ Object.assign(f, vals); upd++; }
         else { D.facilities.push({id: 'f' + uid(), name: c.name, si: [...Array(18)].map((_, k) => k + 1), ...vals}); add++; }
       }
