@@ -1195,7 +1195,7 @@ function vTeams(){
   <select id="t1">${opts}</select> <select id="t2">${opts}</select>
   <input id="tn" placeholder="Teamname (optional)"> <input id="tplz" class="s" maxlength="5" placeholder="PLZ Captain"> <button class="btn" onclick="addT()">Team bilden</button></div>
   <div class="card"><table><tr><th>Team</th><th>Spieler</th><th></th></tr>
-  ${D.teams.map(t => t.ph ? phRow(t) : `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span> · Club <select onchange="setClub('${t.id}', this.value)"><option value="">–</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}" ${t.club === n ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  ${D.teams.map(t => t.ph ? phRow(t) : `<tr><td>${esc(t.name)}</td><td>${t.p.map(id => nm(id)).join(' &amp; ')} <span class="muted">· PLZ ${esc(t.plz || 'fehlt')}</span> · Club <select onchange="setClub('${t.id}', this.value)"><option value="">–</option>${PH_CLUBS.map((c, k) => `<option value="${k + 1}" ${t.club === k + 1 ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
     <br><span class="muted">Ersatz (max. 2):</span> ${(t.subs || []).map(id => `${nm(id)} <button class="btn r" onclick="delSub('${t.id}','${id}')">×</button>`).join(', ') || '–'}
     ${(t.subs || []).length < 2 ? `<br><select id="sub_${t.id}">${free.map(p => `<option value="${p.id}">${esc(p.name)} (${p.hcp})</option>`).join('')}</select> <button class="btn" onclick="addSub('${t.id}')">Ersatz eintragen</button>` : ''}</td>
     <td><button class="btn r" onclick="delT('${t.id}')">Entfernen</button></td></tr>`).join('')}
