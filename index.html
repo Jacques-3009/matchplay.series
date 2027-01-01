@@ -1064,7 +1064,21 @@ function migratePlayers(){
   });
   sortP();
 }
+let spSort = {k:'name', d:1};
+function spSortBy(k){ spSort = {k, d: spSort.k === k ? -spSort.d : 1}; render(); }
+function spSortiert(){
+  const cmp = {
+    name: (a,b) => a.name.localeCompare(b.name,'de'),
+    abschlag: (a,b) => (a.tee === 'rot') - (b.tee === 'rot'),
+    hcp: (a,b) => (+a.hcp||0) - (+b.hcp||0),
+    runden: (a,b) => ((+a.r12||0) - (+b.r12||0)) || ((+a.r24||0) - (+b.r24||0)),
+    eff: (a,b) => (+effIndex(a)||0) - (+effIndex(b)||0),
+    anlage: (a,b) => (fac(a.facId)?.name||'').localeCompare(fac(b.facId)?.name||'','de')
+  };
+  return [...D.players].sort((a,b) => spSort.d * cmp[spSort.k](a,b) || a.name.localeCompare(b.name,'de'));
+}
 function vSp(){
+  const th = (k, label) => `<th style="cursor:pointer;user-select:none" title="Sortieren" onclick="spSortBy('${k}')">${label}${spSort.k === k ? (spSort.d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   return `<div class="card"><h3>Spieler</h3>
   <p class="muted">Nachname, Vorname, Handicap-Index und Heimatanlage. Die Spielvorgabe wird je Match nach der gewählten Anlage berechnet.</p>
   <input id="pnn" placeholder="Nachname"> <input id="pvn" placeholder="Vorname"> <input id="ph" class="s" placeholder="HCP">
@@ -1074,8 +1088,8 @@ function vSp(){
   <details style="margin-top:10px"><summary>Mehrere auf einmal (je Zeile: Nachname;Vorname;HCP;Anlage;Gelb oder Rot)</summary>
   <textarea id="pbulk" rows="6" style="width:100%"></textarea>
   <p><button class="btn" onclick="bulkP()">Importieren</button></p></details></div>
-  <div class="card"><table><tr><th>Name</th><th>Abschlag</th><th>HCP-Index</th><th>Runden 12 / 24 Mon.</th><th>Index nach Deckel/Abzug</th><th>Heimatanlage</th><th></th></tr>
-  ${D.players.map(p => { const f = fac(p.facId); return `<tr><td>${esc(p.name)}</td><td>${p.tee === 'rot' ? 'Rot' : 'Gelb'}</td><td>${p.hcp}</td><td>${p.r12||0} / ${p.r24||0}</td><td>${effIndex(p)}</td><td>${esc(f?.name||'')}</td><td><button class="btn r" onclick="delP('${p.id}')">Entfernen</button></td></tr>`; }).join('')}
+  <div class="card"><table><tr>${th('name','Name')}${th('abschlag','Abschlag')}${th('hcp','HCP-Index')}${th('runden','Runden 12 / 24 Mon.')}${th('eff','Index nach Deckel/Abzug')}${th('anlage','Heimatanlage')}<th></th></tr>
+  ${spSortiert().map(p => { const f = fac(p.facId); return `<tr><td>${esc(p.name)}</td><td>${p.tee === 'rot' ? 'Rot' : 'Gelb'}</td><td>${p.hcp}</td><td>${p.r12||0} / ${p.r24||0}</td><td>${effIndex(p)}</td><td>${esc(f?.name||'')}</td><td><button class="btn r" onclick="delP('${p.id}')">Entfernen</button></td></tr>`; }).join('')}
   </table><p class="muted">${D.players.length} Spieler</p></div>`;
 }
 function addP(){
